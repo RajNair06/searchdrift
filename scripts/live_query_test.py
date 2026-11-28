@@ -1,17 +1,18 @@
-"""Live query test: query all 3 vendors with 2 gold questions.
+"""Live query test: query vendors with 2 gold questions.
 
 Usage:
-    uv run python scripts/live_query_test.py
+    uv run python scripts/live_query_test.py                  # all 4 vendors
+    uv run python scripts/live_query_test.py exa firecrawl    # only these
 
 What this does:
     1. Loads 2 gold questions from the database (1 entity, 1 URL)
-    2. For each question, queries all 3 vendors (Tavily, Exa, Serper)
+    2. For each question, queries the chosen vendors (default: all 4)
     3. Records each response as a cassette
     4. Prints results
 
 Expected output:
-    - 6 cassettes created (2 questions × 3 vendors)
-    - Credits spent: 6
+    - 2 cassettes per vendor (2 questions × chosen vendors)
+    - Credits spent: 1 per call (Firecrawl: 2 per call)
     - Proof that the pipeline works end-to-end
 
 ⚠️  WARNING: This script makes real API calls and spends credits.
@@ -20,7 +21,7 @@ Expected output:
 
 import asyncio
 import json
-import uuid
+import sys
 
 from sqlalchemy import select
 
@@ -28,15 +29,16 @@ from searchdrift.api.app import app, lifespan
 from searchdrift.cassette import execute_trial
 from searchdrift.client import VendorClient
 from searchdrift.config import get_settings
-from searchdrift.models import GoldSet, Question, Vendor
+from searchdrift.models import Question, Vendor
 from searchdrift.vendors import get_adapter
 
-
 # Which 2 questions to test (1 entity, 1 URL)
-TEST_QUESTION_KEYS = ["python-creator", "github-official"]
+TEST_QUESTION_KEYS = ["python-creator", "python-asyncio-docs"]
 
-# All 3 vendors
-VENDOR_IDS = ["tavily", "exa", "serper"]
+# Vendors to query: the ones named on the command line, or all 4.
+# Example (spend only Exa + Firecrawl credits):
+#     uv run python scripts/live_query_test.py exa firecrawl
+VENDOR_IDS = sys.argv[1:] or ["tavily", "exa", "serper", "firecrawl"]
 
 
 def get_api_key(vendor_id: str, settings) -> str:
@@ -45,6 +47,7 @@ def get_api_key(vendor_id: str, settings) -> str:
         "tavily": settings.tavily_api_key,
         "exa": settings.exa_api_key,
         "serper": settings.serper_api_key,
+        "firecrawl": settings.firecrawl_api_key,
     }
     key = key_map.get(vendor_id)
     if key is None:
@@ -55,7 +58,7 @@ def get_api_key(vendor_id: str, settings) -> str:
 
 
 async def run_live_queries():
-    """Query all 3 vendors with 2 gold questions."""
+    """Query the chosen vendors with 2 gold questions."""
     settings = get_settings()
 
     print("=" * 70)
@@ -145,7 +148,7 @@ async def run_live_queries():
             # Commit all cassettes
             await session.commit()
             print(f"\n{'='*70}")
-            print(f"SUMMARY")
+            print("SUMMARY")
             print(f"{'='*70}")
             print(f"Cassettes created: {cassettes_created}")
             print(f"Credits spent: {cassettes_created}")

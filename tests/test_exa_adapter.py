@@ -31,8 +31,9 @@ class TestExaAdapter:
         assert request.headers == {"Content-Type": "application/json"}
         assert request.body == {
             "query": "Who created Python?",
+            "type": "auto",
             "numResults": 5,
-            "contents": {"text": True},
+            "contents": {"highlights": True},
         }
 
     def test_parse_response(self):
@@ -42,12 +43,15 @@ class TestExaAdapter:
                 {
                     "url": "https://docs.python.org/3/faq/general.html",
                     "title": "General Python FAQ",
-                    "text": "Guido van Rossum created Python...",
+                    "highlights": [
+                        "Guido van Rossum created Python.",
+                        "It was first released in 1991.",
+                    ],
                 },
                 {
                     "url": "https://en.wikipedia.org/wiki/Guido_van_Rossum",
                     "title": "Guido van Rossum - Wikipedia",
-                    "text": "Guido van Rossum is a Dutch programmer...",
+                    "highlights": ["Guido van Rossum is a Dutch programmer..."],
                 },
             ]
         }
@@ -58,7 +62,8 @@ class TestExaAdapter:
         assert results[0].rank == 1
         assert results[0].url == "https://docs.python.org/3/faq/general.html"
         assert results[0].title == "General Python FAQ"
-        assert results[0].text == "Guido van Rossum created Python..."
+        # Excerpts are joined with one space
+        assert results[0].text == "Guido van Rossum created Python. It was first released in 1991."
 
         assert results[1].rank == 2
         assert results[1].url == "https://en.wikipedia.org/wiki/Guido_van_Rossum"
@@ -71,11 +76,23 @@ class TestExaAdapter:
 
         assert results == []
 
-    def test_parse_response_missing_text(self):
-        """parse_response raises KeyError if text field is missing.
+    def test_parse_response_empty_highlights(self):
+        """A result with no highlights gets empty text (not an error)."""
+        response = {
+            "results": [
+                {"url": "https://example.com", "title": "Example", "highlights": []},
+            ]
+        }
 
-        This happens when "contents": {"text": true} was not in the request.
-        The adapter requires text to be present.
+        results = self.adapter.parse_response(response)
+
+        assert results[0].text == ""
+
+    def test_parse_response_missing_highlights(self):
+        """parse_response raises KeyError if highlights are missing.
+
+        This happens when "contents": {"highlights": true} was not in the
+        request: an adapter bug, so it must fail loudly.
         """
         response = {
             "results": [

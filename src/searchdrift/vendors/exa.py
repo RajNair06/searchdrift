@@ -2,7 +2,11 @@
 
 Exa's search API has different field names than Tavily:
 - "numResults" instead of "max_results"
-- "text" instead of "content" (and must be explicitly requested)
+- no snippet by default: text must be requested via "contents"
+
+We request "highlights" (query-relevant excerpts), not "text" (the whole
+page). Serper and Tavily already return a snippet chosen for the query, so
+this makes all three vendors comparable. See docs/entities/Score.md §4.1.
 
 This adapter normalizes Exa's response into our common SearchResult shape,
 so the scoring layer doesn't need to know which vendor it came from.
@@ -20,15 +24,15 @@ class ExaAdapter:
         {
           "url": "https://example.com",
           "title": "Example Title",
-          "text": "Snippet text here...",  // only if contents requested
+          "highlights": ["excerpt 1", "excerpt 2"],  // only if requested
           ...
         },
         ...
       ]
     }
 
-    Note: Exa requires explicitly requesting "contents" in the request body,
-    otherwise the "text" field is missing from results.
+    Note: Exa returns "highlights" only if the request asks for them in
+    "contents". Without them, entity questions would always score 0 on Exa.
     """
 
     @property
@@ -40,8 +44,8 @@ class ExaAdapter:
 
         Exa expects:
         - POST to https://api.exa.ai/search
-        - JSON body with "query" and "numResults"
-        - "contents": {"text": true} to get text snippets
+        - JSON body with "query", "type" (pinned to "auto") and "numResults"
+        - "contents": {"highlights": true} to get query-relevant excerpts
 
         Args:
             query: the search query
@@ -56,8 +60,14 @@ class ExaAdapter:
             headers={"Content-Type": "application/json"},
             body={
                 "query": query,
+                # Pinned, not left to Exa's default: if the default changed,
+                # price and results would change silently (looks like drift).
+                # "auto" = $7 per 1k requests, highlights included for ≤ 10 results.
+                "type": "auto",
                 "numResults": k,
-                "contents": {"text": True},  # Request text snippets
+                # Query-relevant excerpts, not the whole page ("text"): the
+                # whole page gives Exa an unfair length advantage.
+                "contents": {"highlights": True},
             },
         )
 
@@ -67,12 +77,15 @@ class ExaAdapter:
         Exa returns:
         {
           "results": [
-            {"url": "...", "title": "...", "text": "...", ...},
+            {"url": "...", "title": "...", "highlights": ["...", "..."], ...},
             ...
           ]
         }
 
-        We extract url, title, and text, adding a 1-based rank.
+        We extract url and title, join the highlights into one text (one
+        space between excerpts), and add a 1-based rank. An empty
+        highlights list gives empty text (the result then scores as not
+        relevant for entity questions).
 
         Args:
             response: Exa's JSON response as a dict
@@ -90,7 +103,9 @@ class ExaAdapter:
                     rank=i,
                     url=item["url"],
                     title=item["title"],
-                    text=item["text"],
+                    # KeyError if missing: the request forgot "contents"
+                    # (an adapter bug, not a vendor failure).
+                    text=" ".join(item["highlights"]),
                 )
             )
         return results

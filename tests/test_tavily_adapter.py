@@ -31,6 +31,7 @@ class TestTavilyAdapter:
         assert request.headers == {"Content-Type": "application/json"}
         assert request.body == {
             "query": "Who created Python?",
+            "search_depth": "basic",
             "max_results": 5,
         }
 

@@ -9,7 +9,7 @@ Why this matters:
 - Real calls are flaky (vendor responses vary)
 - Real calls are slow (network latency)
 
-In CI, we never set TAVILY_API_KEY, EXA_API_KEY, or SERPER_API_KEY in the
+In CI, we never set TAVILY_API_KEY, EXA_API_KEY, SERPER_API_KEY or FIRECRAWL_API_KEY in the
 environment, and there is no .env file. This test fails if someone accidentally
 adds them to CI secrets, catching the bug before it costs credits.
 
@@ -31,7 +31,7 @@ def test_no_vendor_api_keys_in_environment():
     The .env file is a local convenience; CI never has one.
     """
     # os.environ is what CI controls. .env is a local-only convenience.
-    for key in ("TAVILY_API_KEY", "EXA_API_KEY", "SERPER_API_KEY"):
+    for key in ("TAVILY_API_KEY", "EXA_API_KEY", "SERPER_API_KEY", "FIRECRAWL_API_KEY"):
         assert key not in os.environ, (
             f"{key} is set in the environment — CI should run without vendor keys"
         )

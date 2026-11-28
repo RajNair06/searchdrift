@@ -151,7 +151,7 @@ Roughly (to be verified against each vendor's docs when we build):
 | Result count | `max_results` | `numResults` | `num` |
 | Results list | `results[]` | `results[]` | `organic[]` |
 | URL field | `url` | `url` | `link` |
-| Text field | `content` | `text` (only if contents are requested) | `snippet` |
+| Text field | `content` | `highlights[]`, joined (only if requested in `contents`; see note 2026-11-27) | `snippet` |
 
 The adapter's whole job is mapping each column into one `SearchResult`.
 
@@ -163,8 +163,9 @@ so we never hit the vendor's wall mid-run.
 | Vendor | Free tier | Period | Suggested `budget_calls` | Reasoning |
 |---|---|---|---|---|
 | `tavily` | 1,000 / month | `monthly` | 600 | Leaves room for manual testing and reset-date mismatch. |
-| `exa` | 2,500 one-time | `total` | 2,000 | One-time: once gone, gone. Keep a reserve. |
-| `serper` | 2,500 one-time | `total` | 2,000 | Same. |
+| `exa` | ~~2,500 one-time~~ **$10/month** (≈ 1,428 `auto` searches) | `monthly` | 1,200 | Corrected 2026-11-27, see change log. |
+| `serper` | 2,500 one-time | `total` | 2,000 | One-time: once gone, gone. Keep a reserve. |
+| `firecrawl` | 1,000 credits / month; **2 credits per search** (≤ 10 results) | `monthly` | 400 | 1,000 credits = 500 calls; cap below that. Added 2026-11-27. |
 
 A rough sense of scale: one Tier-1 run of 150 questions × 3 repeats = **450
 calls per vendor**, minus cassette hits. Exa's 2,000 covers about four full
@@ -216,3 +217,36 @@ plain field edits, reversible, with no side effects.
 | `credits_per_call` | Only if we use a vendor mode costing more than 1 credit |
 | Firecrawl, SerpApi | After the MVP |
 | Mock vendor | It's an adapter, not a row with a budget. Used in automated tests and the week 3 chaos test; never touches the ledger. |
+
+## Change log
+
+- **2026-11-27 — Exa requests highlights, not full text.** The Exa adapter now
+  sends `"contents": {"highlights": true}` (was `{"text": true}`) and joins the
+  returned excerpts into `SearchResult.text`. Reason: `text` returns the whole
+  page (up to 57,000 characters), which gives Exa a length advantage in entity
+  matching, and the top of a page is often menus. Highlights are chosen for the
+  query, like Serper's and Tavily's snippets. Full reasoning: `Score.md` §4.1.
+  Effect: new Exa cassette keys; the 2 week-1 Exa cassettes no longer replay.
+- **2026-11-27 — Firecrawl added as a 4th vendor** (user decision; was "after
+  the MVP"). Adapter: `POST api.firecrawl.dev/v2/search`, body `query` + `limit`
+  only, results in `data.web[]`, text = `description` (the query snippet),
+  auth `Authorization: Bearer`. No `scrapeOptions`: scraping costs +1 credit
+  per page and returns whole pages (the length bias of Score.md §4.1). A
+  search costs **2 credits**, so `budget_calls` = 400/month (1,000 credits =
+  500 calls). The ledger still counts calls, not credits; `credits_per_call`
+  stays deferred while each vendor's cost per call is fixed.
+- **2026-11-27 — Pricing checked against official docs; Exa corrected; request
+  settings pinned.**
+  - Exa's free tier is **$10 of credit that resets monthly**, not 2,500 one-time.
+    `auto` search = $7 per 1k requests (highlights included for ≤ 10 results),
+    so ≈ 1,428 calls/month. "2,500" is only for `lite` ($4/1k). Row changed to
+    `budget_calls` 1,200, `budget_period` `monthly`.
+  - Tavily `basic` = 1 credit (confirmed). Serper ≤ 10 results = 1 credit
+    (third-party sources only). Firecrawl ≤ 10 results = 2 credits, but its
+    docs list highlights as +4 credits/page and say search includes highlights
+    by default: real cost to be confirmed on the first live call.
+  - **Rule: every request setting that changes price or results is written in
+    the request, never left to a vendor default.** A changed default would
+    change cost and results silently and look like drift. Exa now sends
+    `"type": "auto"`, Tavily `"search_depth": "basic"`. This changes their
+    cassette keys (no baseline exists yet, so nothing is lost).

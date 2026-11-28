@@ -1,6 +1,6 @@
 """Vendor adapters: translates between vendor-specific APIs and our common interface.
 
-This package provides adapters for three search vendors (Tavily, Exa, Serper)
+This package provides adapters for four search vendors (Tavily, Exa, Serper, Firecrawl)
 that implement the VendorAdapter protocol. Each adapter:
 - Builds an HttpRequest with the vendor's expected format
 - Parses the vendor's response into normalized SearchResults
@@ -17,6 +17,7 @@ Usage:
 """
 
 from searchdrift.vendors.exa import ExaAdapter
+from searchdrift.vendors.firecrawl import FirecrawlAdapter
 from searchdrift.vendors.serper import SerperAdapter
 from searchdrift.vendors.tavily import TavilyAdapter
 from searchdrift.vendors.types import HttpRequest, SearchResult, VendorAdapter
@@ -27,6 +28,7 @@ _ADAPTERS: dict[str, VendorAdapter] = {
     "tavily": TavilyAdapter(),
     "exa": ExaAdapter(),
     "serper": SerperAdapter(),
+    "firecrawl": FirecrawlAdapter(),
 }
 
 

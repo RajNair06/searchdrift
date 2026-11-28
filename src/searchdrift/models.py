@@ -17,12 +17,14 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Double,
     ForeignKey,
     Index,
     Integer,
     Text,
     UniqueConstraint,
     Uuid,
+    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -51,7 +53,7 @@ class GoldSet(Base):
     frozen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     content_hash: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True), server_default=func.now()
     )
 
     # Relationships
@@ -95,7 +97,7 @@ class Vendor(Base):
     budget_calls: Mapped[int] = mapped_column(Integer)
     budget_period: Mapped[str] = mapped_column(Text)  # 'monthly' or 'total'
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True), server_default=func.now()
     )
 
     # Relationships
@@ -138,7 +140,7 @@ class Question(Base):
     gold: Mapped[dict] = mapped_column(JSONB)
     verification: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True), server_default=func.now()
     )
 
     # Relationships
@@ -182,7 +184,7 @@ class Run(Base):
     status: Mapped[str] = mapped_column(Text, server_default="pending")
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True), server_default=func.now()
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -225,7 +227,7 @@ class Cassette(Base):
     response_body: Mapped[str] = mapped_column(Text)  # TEXT not JSONB: preserves exact bytes
     latency_ms: Mapped[int] = mapped_column(Integer)
     recorded_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True), server_default=func.now()
     )
 
     # Relationships
@@ -278,6 +280,7 @@ class Trial(Base):
     vendor: Mapped["Vendor"] = relationship(back_populates="trials")
     cassette: Mapped["Cassette | None"] = relationship(back_populates="trials")
     ledger_entries: Mapped[list["LedgerEntry"]] = relationship(back_populates="trial")
+    score: Mapped["Score | None"] = relationship(back_populates="trial")
 
     __table_args__ = (
         # A run can never contain the same trial twice.
@@ -341,7 +344,7 @@ class LedgerEntry(Base):
     )
     state: Mapped[str] = mapped_column(Text, server_default="reserved")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default="now()"
+        DateTime(timezone=True), server_default=func.now()
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -364,4 +367,47 @@ class LedgerEntry(Base):
         # Budget checks count one vendor's entries in a period — this index
         # makes that fast.
         Index("ix_ledger_entries_vendor_created", "vendor_id", "created_at"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Score — the grade of one succeeded trial
+# ---------------------------------------------------------------------------
+
+
+class Score(Base):
+    """The grade of one trial: precision, recall and F1 against the gold answer.
+
+    Derived from the cassette + frozen question + scorer code. Stored because
+    reports and drift tests need SQL aggregates (avg per vendor), not a
+    Python re-parse of every response (docs/entities/Score.md §2).
+
+    Only succeeded trials get a Score. A failed trial has no answer to grade.
+    """
+
+    __tablename__ = "scores"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    # UNIQUE: at most one score per trial. It also creates the index for joins
+    # and is the conflict target of the idempotent upsert in scoring.py.
+    trial_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("trials.id", ondelete="RESTRICT"),
+        unique=True,
+    )
+    precision: Mapped[float] = mapped_column(Double)
+    recall: Mapped[float] = mapped_column(Double)
+    f1: Mapped[float] = mapped_column(Double)
+    # Evidence: {"gold": [indexes found], "ranks": [ranks of relevant results]}
+    matched: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+    trial: Mapped["Trial"] = relationship(back_populates="score")
+
+    __table_args__ = (
+        CheckConstraint("precision BETWEEN 0 AND 1", name="ck_scores_precision_range"),
+        CheckConstraint("recall BETWEEN 0 AND 1", name="ck_scores_recall_range"),
+        CheckConstraint("f1 BETWEEN 0 AND 1", name="ck_scores_f1_range"),
     )

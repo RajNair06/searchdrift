@@ -198,6 +198,15 @@ How two questions look in the authoring file (`goldsets/v1.yaml`):
   verification: official Python docs site
 ```
 
+> **Note (2026-11-27): which entity strings are matched.** The scorer matches
+> the `aliases` list only; `name` is a display label. To stop a forgotten name
+> from silently lowering recall, loading (and freezing) **rejects** a gold
+> entity whose `name`, after normalisation, is not one of its `aliases`. The
+> error names the question key. If the name is an unsafe short word ("Go"),
+> use a safe form for both ("Go programming language"). Reason: matching stays
+> explicit (the alias list is exactly what is matched), and the authoring slip
+> fails loudly at load time instead of changing scores quietly.
+
 ### Why `gold` is JSONB inside Question, not its own table
 
 | Option | Pros | Cons |
@@ -221,6 +230,33 @@ individual gold items for the LLM judge in week 6).
 6. **Mix difficulty.** Some questions every vendor gets right; some that are hard
    (niche, technical, obscure). Questions everyone aces or everyone fails can't
    show drift.
+
+> **Rules added 2026-11-28 (chunk 6, user decisions).**
+>
+> 7. **URL questions point at one specific page, never a homepage.** "What is
+>    the GitHub website?" has no single right page (vendors return `/about`,
+>    Wikipedia, …) and every vendor finds homepages, so it can't show drift.
+>    Ask for a page: "Where is the official Python documentation for the
+>    asyncio module?"
+> 8. **`match: prefix` only below a site's root**, and only when every page
+>    under that path really answers the question (a docs section, a repo, a
+>    Stack Overflow question with its slug). A prefix at the root
+>    (`github.com/`) would make any page on the site correct. The loader
+>    rejects a prefix URL with an empty path.
+> 9. **Extra gold URLs only by human judgment.** Add a second gold URL (a
+>    mirror, an official redirect target) only if a person would accept it
+>    *without* looking at what vendors returned. Adding what a vendor returned
+>    biases the gold set towards that vendor (gold leakage).
+> 10. **Unverified marker.** Drafted questions carry `UNVERIFIED` in
+>     `verification` until a human checks the source; freezing rejects any
+>     question that still has it.
+> 11. **Numbers that vendors format differently can't be matched**
+>     ("299,792,458" becomes "299 792 458" after normalisation). Use them only
+>     when the written form is stable (years, "H2O").
+>
+> Applying these rules, the 4 disputed questions (`longest-river`,
+> `mount-everest-country`, `closest-star`, `speed-of-light`) and all 25
+> homepage URL questions were replaced before the v1 freeze.
 
 ## 9. State and lifecycle
 

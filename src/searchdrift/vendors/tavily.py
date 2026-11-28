@@ -39,7 +39,7 @@ class TavilyAdapter:
 
         Tavily expects:
         - POST to https://api.tavily.com/search
-        - JSON body with "query" and "max_results"
+        - JSON body with "query", "search_depth" (pinned to "basic") and "max_results"
         - No API key in the request (added by cassette layer)
 
         Args:
@@ -55,6 +55,9 @@ class TavilyAdapter:
             headers={"Content-Type": "application/json"},
             body={
                 "query": query,
+                # Pinned, not left to Tavily's default: "basic" = 1 credit,
+                # "advanced" = 2 credits and different results.
+                "search_depth": "basic",
                 "max_results": k,
             },
         )

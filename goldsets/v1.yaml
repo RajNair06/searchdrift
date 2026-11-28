@@ -1,0 +1,776 @@
+# GoldSet v1: the source of truth for the v1 questions (GoldSet.md §8).
+#
+# Rules: docs/entities/Question.md §8 (1–11). Loaded and validated by
+# src/searchdrift/gold.py. Freezing rejects any question whose verification
+# still contains UNVERIFIED: a human must check every source first.
+#
+# Entity gold: only `aliases` are matched (whole words, after normalisation);
+# `name` must be one of them. URL gold: exact match unless `match: prefix`.
+
+version: 1
+description: >-
+  v1: 100 questions (50 entities, 50 urls). Built from the week-1 draft of 50:
+  21 entity questions kept (aliases fixed), 4 disputed entity questions and
+  all 25 homepage URL questions replaced, 50 new questions added (2026-11-28).
+
+questions:
+  # ===========================================================================
+  # ENTITY QUESTIONS (50)
+  # ===========================================================================
+
+  # --- Kept from the week-1 draft (21), aliases fixed -----------------------
+  - key: python-creator
+    text: Who created the Python programming language?
+    scoring_unit: entities
+    gold:
+      - {name: Guido van Rossum, aliases: [Guido van Rossum, van Rossum]}
+    verification: https://docs.python.org/3/faq/general.html (FAQ names him as creator)
+
+  - key: linux-creator
+    text: Who created the Linux operating system?
+    scoring_unit: entities
+    gold:
+      - {name: Linus Torvalds, aliases: [Linus Torvalds, Torvalds]}
+    verification: https://en.wikipedia.org/wiki/Linux
+
+  - key: javascript-creator
+    text: Who created the JavaScript programming language?
+    scoring_unit: entities
+    gold:
+      - {name: Brendan Eich, aliases: [Brendan Eich, Eich]}
+    verification: https://en.wikipedia.org/wiki/JavaScript
+
+  - key: typescript-creator
+    text: Who created TypeScript?
+    scoring_unit: entities
+    gold:
+      - {name: Anders Hejlsberg, aliases: [Anders Hejlsberg, Hejlsberg]}
+    verification: https://en.wikipedia.org/wiki/TypeScript
+
+  - key: git-creator
+    text: Who created the Git version control system?
+    scoring_unit: entities
+    gold:
+      - {name: Linus Torvalds, aliases: [Linus Torvalds, Torvalds]}
+    verification: https://en.wikipedia.org/wiki/Git
+
+  - key: titanic-year
+    text: What year did the RMS Titanic sink?
+    scoring_unit: entities
+    gold:
+      - {name: "1912", aliases: ["1912"]}
+    verification: https://en.wikipedia.org/wiki/Titanic
+
+  - key: first-moon-landing
+    text: Who was the first person to walk on the Moon?
+    scoring_unit: entities
+    gold:
+      - {name: Neil Armstrong, aliases: [Neil Armstrong, Armstrong]}
+    verification: https://en.wikipedia.org/wiki/Apollo_11
+
+  - key: berlin-wall-fall
+    text: What year did the Berlin Wall fall?
+    scoring_unit: entities
+    gold:
+      - {name: "1989", aliases: ["1989"]}
+    verification: https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall
+
+  - key: ww2-end-year
+    text: What year did World War II end?
+    scoring_unit: entities
+    gold:
+      - {name: "1945", aliases: ["1945"]}
+    verification: https://en.wikipedia.org/wiki/World_War_II
+
+  - key: photosynthesis-gas
+    text: What gas do plants produce during photosynthesis?
+    scoring_unit: entities
+    gold:
+      - {name: oxygen, aliases: [oxygen, O2]}
+    verification: https://en.wikipedia.org/wiki/Photosynthesis
+
+  - key: water-chemical-formula
+    text: What is the chemical formula for water?
+    scoring_unit: entities
+    gold:
+      - {name: H2O, aliases: [H2O]}
+    verification: https://en.wikipedia.org/wiki/Properties_of_water
+
+  - key: dna-structure-discoverers
+    # Reworded from "Who discovered the structure of DNA?": Franklin and
+    # Wilkins contributed, so "discovered" was arguable (rule 1). The 1953
+    # double-helix model paper is Watson and Crick's.
+    text: Who proposed the double-helix structure of DNA in 1953?
+    scoring_unit: entities
+    gold:
+      - {name: James Watson, aliases: [James Watson, Watson]}
+      - {name: Francis Crick, aliases: [Francis Crick, Crick]}
+    verification: https://en.wikipedia.org/wiki/Molecular_Structure_of_Nucleic_Acids
+
+  - key: capital-australia
+    text: What is the capital of Australia?
+    scoring_unit: entities
+    gold:
+      - {name: Canberra, aliases: [Canberra]}
+    verification: https://en.wikipedia.org/wiki/Canberra
+
+  - key: capital-canada
+    text: What is the capital of Canada?
+    scoring_unit: entities
+    gold:
+      - {name: Ottawa, aliases: [Ottawa]}
+    verification: https://en.wikipedia.org/wiki/Ottawa
+
+  - key: largest-country
+    text: What is the largest country in the world by area?
+    scoring_unit: entities
+    gold:
+      - {name: Russia, aliases: [Russia, Russian Federation]}
+    verification: https://en.wikipedia.org/wiki/List_of_countries_and_dependencies_by_area
+
+  - key: spacex-founder
+    text: Who founded SpaceX?
+    scoring_unit: entities
+    gold:
+      - {name: Elon Musk, aliases: [Elon Musk, Musk]}
+    verification: https://en.wikipedia.org/wiki/SpaceX
+
+  - key: amazon-founder
+    text: Who founded Amazon?
+    scoring_unit: entities
+    gold:
+      - {name: Jeff Bezos, aliases: [Jeff Bezos, Bezos]}
+    verification: https://en.wikipedia.org/wiki/Amazon_(company)
+
+  - key: microsoft-founders
+    text: Who founded Microsoft?
+    scoring_unit: entities
+    gold:
+      - {name: Bill Gates, aliases: [Bill Gates, Gates]}
+      - {name: Paul Allen, aliases: [Paul Allen]}
+    verification: https://en.wikipedia.org/wiki/Microsoft
+
+  - key: messi-sport
+    text: What sport does Lionel Messi play?
+    scoring_unit: entities
+    gold:
+      - {name: football, aliases: [football, soccer]}
+    verification: https://en.wikipedia.org/wiki/Lionel_Messi
+
+  - key: harry-potter-author
+    text: Who wrote the Harry Potter book series?
+    scoring_unit: entities
+    gold:
+      - {name: J.K. Rowling, aliases: [J.K. Rowling, JK Rowling, Joanne Rowling, Rowling]}
+    verification: https://en.wikipedia.org/wiki/J._K._Rowling
+
+  - key: mona-lisa-artist
+    text: Who painted the Mona Lisa?
+    scoring_unit: entities
+    gold:
+      - {name: Leonardo da Vinci, aliases: [Leonardo da Vinci, da Vinci]}
+    verification: https://en.wikipedia.org/wiki/Mona_Lisa
+
+  # --- Replacements for the 4 disputed questions (4) ------------------------
+  - key: general-relativity
+    text: Who developed the general theory of relativity?
+    scoring_unit: entities
+    gold:
+      - {name: Albert Einstein, aliases: [Albert Einstein, Einstein]}
+    verification: https://en.wikipedia.org/wiki/General_relativity
+
+  - key: nineteen-eighty-four-author
+    text: Who wrote the novel Nineteen Eighty-Four?
+    scoring_unit: entities
+    gold:
+      - {name: George Orwell, aliases: [George Orwell, Orwell, Eric Arthur Blair]}
+    verification: https://en.wikipedia.org/wiki/Nineteen_Eighty-Four
+
+  - key: largest-planet
+    text: What is the largest planet in the Solar System?
+    scoring_unit: entities
+    gold:
+      - {name: Jupiter, aliases: [Jupiter]}
+    verification: https://en.wikipedia.org/wiki/Jupiter
+
+  - key: first-iphone-year
+    text: In what year was the first Apple iPhone released?
+    scoring_unit: entities
+    gold:
+      - {name: "2007", aliases: ["2007"]}
+    verification: https://en.wikipedia.org/wiki/IPhone_(1st_generation)
+
+  # --- New (25): more technical, more multi-entity, harder ------------------
+  - key: transformer-authors
+    text: Who are the authors of the paper "Attention Is All You Need"?
+    scoring_unit: entities
+    gold:
+      - {name: Ashish Vaswani, aliases: [Ashish Vaswani, Vaswani]}
+      - {name: Noam Shazeer, aliases: [Noam Shazeer, Shazeer]}
+      - {name: Niki Parmar, aliases: [Niki Parmar, Parmar]}
+      - {name: Jakob Uszkoreit, aliases: [Jakob Uszkoreit, Uszkoreit]}
+      - {name: Llion Jones, aliases: [Llion Jones]}
+      - {name: Aidan N. Gomez, aliases: [Aidan N. Gomez, Aidan Gomez]}
+      - {name: Łukasz Kaiser, aliases: [Łukasz Kaiser, Lukasz Kaiser]}
+      - {name: Illia Polosukhin, aliases: [Illia Polosukhin, Polosukhin]}
+    verification: https://arxiv.org/abs/1706.03762 (author list)
+
+  - key: google-founders
+    text: Who founded Google?
+    scoring_unit: entities
+    gold:
+      - {name: Larry Page, aliases: [Larry Page]}
+      - {name: Sergey Brin, aliases: [Sergey Brin, Brin]}
+    verification: https://en.wikipedia.org/wiki/Google
+
+  - key: apple-founders
+    text: Who founded Apple Computer in 1976?
+    scoring_unit: entities
+    gold:
+      - {name: Steve Jobs, aliases: [Steve Jobs]}
+      - {name: Steve Wozniak, aliases: [Steve Wozniak, Wozniak]}
+      - {name: Ronald Wayne, aliases: [Ronald Wayne, Ron Wayne]}
+    verification: https://en.wikipedia.org/wiki/Apple_Inc.
+
+  - key: rust-creator
+    text: Who created the Rust programming language?
+    scoring_unit: entities
+    gold:
+      - {name: Graydon Hoare, aliases: [Graydon Hoare, Hoare]}
+    verification: https://en.wikipedia.org/wiki/Rust_(programming_language)
+
+  - key: unix-creators
+    text: Who created the Unix operating system at Bell Labs?
+    scoring_unit: entities
+    gold:
+      - {name: Ken Thompson, aliases: [Ken Thompson]}
+      - {name: Dennis Ritchie, aliases: [Dennis Ritchie, Ritchie]}
+    verification: https://en.wikipedia.org/wiki/Unix
+
+  - key: www-inventor
+    text: Who invented the World Wide Web?
+    scoring_unit: entities
+    gold:
+      - {name: Tim Berners-Lee, aliases: [Tim Berners-Lee, Berners-Lee]}
+    verification: https://en.wikipedia.org/wiki/World_Wide_Web
+
+  - key: go-language-designers
+    text: Who designed the Go programming language at Google?
+    scoring_unit: entities
+    gold:
+      - {name: Robert Griesemer, aliases: [Robert Griesemer, Griesemer]}
+      - {name: Rob Pike, aliases: [Rob Pike]}
+      - {name: Ken Thompson, aliases: [Ken Thompson]}
+    verification: https://go.dev/doc/faq (history section)
+
+  - key: postgres-origin
+    text: At which university did the POSTGRES database project start?
+    scoring_unit: entities
+    gold:
+      - {name: University of California Berkeley, aliases: [University of California Berkeley, UC Berkeley, Berkeley]}
+    verification: https://www.postgresql.org/docs/current/history.html
+
+  - key: redis-creator
+    text: Who created the Redis database?
+    scoring_unit: entities
+    gold:
+      - {name: Salvatore Sanfilippo, aliases: [Salvatore Sanfilippo, Sanfilippo, antirez]}
+    verification: https://en.wikipedia.org/wiki/Redis
+
+  - key: sqlite-creator
+    text: Who created SQLite?
+    scoring_unit: entities
+    gold:
+      - {name: D. Richard Hipp, aliases: [D. Richard Hipp, Richard Hipp]}
+    verification: https://www.sqlite.org/crew.html
+
+  - key: java-creator
+    text: Who created the Java programming language?
+    scoring_unit: entities
+    gold:
+      - {name: James Gosling, aliases: [James Gosling, Gosling]}
+    verification: https://en.wikipedia.org/wiki/Java_(programming_language)
+
+  - key: linux-kernel-license
+    text: Under which license is the Linux kernel released?
+    scoring_unit: entities
+    gold:
+      # Plain "GPL" is not an alias: it would also match GPLv3 pages.
+      - {name: GPLv2, aliases: [GPLv2, GPL-2.0, GPL version 2, GNU General Public License version 2, GNU GPL v2]}
+    verification: https://www.kernel.org/doc/html/latest/process/license-rules.html
+
+  - key: turing-award-2018
+    text: Who received the 2018 ACM Turing Award?
+    scoring_unit: entities
+    gold:
+      - {name: Yoshua Bengio, aliases: [Yoshua Bengio, Bengio]}
+      - {name: Geoffrey Hinton, aliases: [Geoffrey Hinton, Hinton]}
+      - {name: Yann LeCun, aliases: [Yann LeCun, LeCun]}
+    verification: https://awards.acm.org/about/2018-turing
+
+  - key: penicillin-discoverer
+    text: Who discovered penicillin?
+    scoring_unit: entities
+    gold:
+      - {name: Alexander Fleming, aliases: [Alexander Fleming, Fleming]}
+    verification: https://en.wikipedia.org/wiki/Penicillin
+
+  - key: periodic-table-creator
+    text: Who published the first widely recognised periodic table of the elements in 1869?
+    scoring_unit: entities
+    gold:
+      - {name: Dmitri Mendeleev, aliases: [Dmitri Mendeleev, Mendeleev, Mendeleyev]}
+    verification: https://en.wikipedia.org/wiki/Dmitri_Mendeleev
+
+  - key: perseverance-rover
+    text: Which NASA rover landed on Mars in February 2021?
+    scoring_unit: entities
+    gold:
+      - {name: Perseverance, aliases: [Perseverance]}
+    verification: https://science.nasa.gov/mission/mars-2020-perseverance/
+
+  - key: hubble-launch-year
+    text: In what year was the Hubble Space Telescope launched?
+    scoring_unit: entities
+    gold:
+      - {name: "1990", aliases: ["1990"]}
+    verification: https://en.wikipedia.org/wiki/Hubble_Space_Telescope
+
+  - key: magic-flute-composer
+    text: Who composed the opera The Magic Flute?
+    scoring_unit: entities
+    gold:
+      - {name: Wolfgang Amadeus Mozart, aliases: [Wolfgang Amadeus Mozart, Mozart]}
+    verification: https://en.wikipedia.org/wiki/The_Magic_Flute
+
+  - key: hundred-years-solitude-author
+    text: Who wrote the novel One Hundred Years of Solitude?
+    scoring_unit: entities
+    gold:
+      # Accent-free forms too: normalisation keeps accents, vendors often drop them.
+      - {name: Gabriel García Márquez, aliases: [Gabriel García Márquez, Gabriel Garcia Marquez, García Márquez, Garcia Marquez]}
+    verification: https://en.wikipedia.org/wiki/One_Hundred_Years_of_Solitude
+
+  - key: capital-mongolia
+    text: What is the capital of Mongolia?
+    scoring_unit: entities
+    gold:
+      - {name: Ulaanbaatar, aliases: [Ulaanbaatar, Ulan Bator]}
+    verification: https://en.wikipedia.org/wiki/Ulaanbaatar
+
+  - key: first-woman-nobel
+    text: Who was the first woman to win a Nobel Prize?
+    scoring_unit: entities
+    gold:
+      - {name: Marie Curie, aliases: [Marie Curie, Marie Skłodowska-Curie, Marie Sklodowska-Curie]}
+    verification: https://www.nobelprize.org/prizes/physics/1903/marie-curie/facts/
+
+  - key: cap-theorem-author
+    text: Who first proposed the CAP theorem for distributed systems?
+    scoring_unit: entities
+    gold:
+      - {name: Eric Brewer, aliases: [Eric Brewer, Brewer]}
+    verification: https://en.wikipedia.org/wiki/CAP_theorem
+
+  - key: raft-authors
+    text: Who are the authors of the Raft consensus algorithm paper?
+    scoring_unit: entities
+    gold:
+      - {name: Diego Ongaro, aliases: [Diego Ongaro, Ongaro]}
+      - {name: John Ousterhout, aliases: [John Ousterhout, Ousterhout]}
+    verification: https://raft.github.io/raft.pdf (author list)
+
+  - key: ddia-author
+    text: Who wrote the book Designing Data-Intensive Applications?
+    scoring_unit: entities
+    gold:
+      - {name: Martin Kleppmann, aliases: [Martin Kleppmann, Kleppmann]}
+    verification: https://dataintensive.net/
+
+  - key: fastapi-creator
+    text: Who created the FastAPI web framework?
+    scoring_unit: entities
+    gold:
+      - {name: Sebastián Ramírez, aliases: [Sebastián Ramírez, Sebastian Ramirez, tiangolo]}
+    verification: https://github.com/fastapi/fastapi
+
+  # ===========================================================================
+  # URL QUESTIONS (50): one specific page each (rules 7–9)
+  # "HTTP 200 (2026-11-28)" = the URL answered in an automated check; still
+  # confirm it is the right page. "blocks bots" = open it in a browser.
+  # ===========================================================================
+
+  # --- Language and library docs (20) ---------------------------------------
+  - key: python-asyncio-docs
+    text: Where is the official Python documentation for the asyncio module?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/library/asyncio.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: python-asyncio-eventloop-docs
+    text: Where is the official Python documentation page for the asyncio event loop?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/library/asyncio-eventloop.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: python-json-docs
+    text: Where is the official Python documentation for the json module?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/library/json.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: python-dataclasses-docs
+    text: Where is the official Python documentation for the dataclasses module?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/library/dataclasses.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: python-tutorial
+    text: Where is the official Python tutorial?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/tutorial/", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = any tutorial chapter
+
+  - key: python-downloads
+    text: Where can I download Python from the official Python website?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.python.org/downloads/", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = per-OS download pages
+
+  - key: pep8
+    text: Where is PEP 8, the style guide for Python code?
+    scoring_unit: urls
+    gold:
+      - {url: "https://peps.python.org/pep-0008/"}
+      - {url: "https://www.python.org/dev/peps/pep-0008/"}
+    verification: HTTP 200 (2026-11-28); second URL is the old official address (redirects)
+
+  - key: mdn-javascript
+    text: Where is the MDN Web Docs reference for JavaScript?
+    scoring_unit: urls
+    gold:
+      - {url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = MDN JavaScript section
+
+  - key: rust-book
+    text: Where can I read The Rust Programming Language book online?
+    scoring_unit: urls
+    gold:
+      - {url: "https://doc.rust-lang.org/book/", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = any chapter
+
+  - key: rust-install
+    text: Where is the official page explaining how to install Rust?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.rust-lang.org/tools/install"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: rust-vec-docs
+    text: Where is the Rust standard library documentation for Vec?
+    scoring_unit: urls
+    gold:
+      - {url: "https://doc.rust-lang.org/std/vec/struct.Vec.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: go-tour
+    text: Where is the official interactive Tour of Go?
+    scoring_unit: urls
+    gold:
+      - {url: "https://go.dev/tour/", match: prefix}
+      - {url: "https://tour.golang.org/", match: exact}
+    verification: HTTP 200 (2026-11-28); tour.golang.org is the old official address
+
+  - key: git-rebase-docs
+    text: Where is the official Git reference documentation for the git rebase command?
+    scoring_unit: urls
+    gold:
+      - {url: "https://git-scm.com/docs/git-rebase", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = versioned copies (/git-rebase/2.x)
+
+  - key: kubernetes-pods-docs
+    text: Where is the official Kubernetes documentation page that explains Pods?
+    scoring_unit: urls
+    gold:
+      - {url: "https://kubernetes.io/docs/concepts/workloads/pods/"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: fastapi-tutorial
+    text: Where is the official FastAPI tutorial?
+    scoring_unit: urls
+    gold:
+      - {url: "https://fastapi.tiangolo.com/tutorial/", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = tutorial chapters
+
+  - key: uv-docs
+    text: Where is the official documentation for the uv Python package manager?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.astral.sh/uv/", match: prefix}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: react-usestate-docs
+    text: Where is the official React documentation for the useState hook?
+    scoring_unit: urls
+    gold:
+      - {url: "https://react.dev/reference/react/useState"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: httpx-timeouts-docs
+    text: Where is the HTTPX documentation page about timeouts?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.python-httpx.org/advanced/timeouts/"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: sqlite-wal-docs
+    text: Where is the SQLite documentation page about write-ahead logging (WAL)?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.sqlite.org/wal.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: epoll-man-page
+    text: Where is the Linux man page for epoll?
+    scoring_unit: urls
+    gold:
+      - {url: "https://man7.org/linux/man-pages/man7/epoll.7.html"}
+    verification: HTTP 200 (2026-11-28)
+
+  # --- Standards and papers (6) ---------------------------------------------
+  - key: rfc-http-semantics
+    text: Where is RFC 9110, the HTTP Semantics specification?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.rfc-editor.org/rfc/rfc9110"}
+      - {url: "https://www.rfc-editor.org/rfc/rfc9110.html"}
+      - {url: "https://www.rfc-editor.org/info/rfc9110"}
+      - {url: "https://datatracker.ietf.org/doc/html/rfc9110"}
+      - {url: "https://datatracker.ietf.org/doc/rfc9110/"}
+    verification: HTTP 200 (2026-11-28); all five are official IETF/RFC Editor copies
+
+  - key: rfc-json
+    text: Where is RFC 8259, the JSON specification?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.rfc-editor.org/rfc/rfc8259"}
+      - {url: "https://www.rfc-editor.org/rfc/rfc8259.html"}
+      - {url: "https://www.rfc-editor.org/info/rfc8259"}
+      - {url: "https://datatracker.ietf.org/doc/html/rfc8259"}
+      - {url: "https://datatracker.ietf.org/doc/rfc8259/"}
+    verification: HTTP 200 (2026-11-28); all five are official IETF/RFC Editor copies
+
+  - key: rfc-http2
+    text: Where is RFC 9113, the HTTP/2 specification?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.rfc-editor.org/rfc/rfc9113"}
+      - {url: "https://www.rfc-editor.org/rfc/rfc9113.html"}
+      - {url: "https://www.rfc-editor.org/info/rfc9113"}
+      - {url: "https://datatracker.ietf.org/doc/html/rfc9113"}
+      - {url: "https://datatracker.ietf.org/doc/rfc9113/"}
+    verification: HTTP 200 (2026-11-28); all five are official IETF/RFC Editor copies
+
+  - key: arxiv-attention
+    text: Where is the arXiv page for the paper "Attention Is All You Need"?
+    scoring_unit: urls
+    gold:
+      - {url: "https://arxiv.org/abs/1706.03762"}
+      - {url: "https://arxiv.org/pdf/1706.03762"}
+    verification: HTTP 200 (2026-11-28). Known gap - versioned URLs (abs/1706.03762v7) don't match
+
+  - key: arxiv-bert
+    text: Where is the arXiv page for the BERT paper by Devlin et al.?
+    scoring_unit: urls
+    gold:
+      - {url: "https://arxiv.org/abs/1810.04805"}
+      - {url: "https://arxiv.org/pdf/1810.04805"}
+    verification: HTTP 200 (2026-11-28). Known gap - versioned URLs don't match
+
+  - key: cloudflare-what-is-dns
+    text: Where is the Cloudflare Learning Center article "What is DNS?"
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.cloudflare.com/learning/dns/what-is-dns/"}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  # --- Repositories and packages (6) ----------------------------------------
+  - key: github-cpython
+    text: Where is the GitHub repository for CPython, the reference Python interpreter?
+    scoring_unit: urls
+    gold:
+      - {url: "https://github.com/python/cpython", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = any page in the repo
+
+  - key: github-linux
+    text: Where is Linus Torvalds' Linux kernel source repository?
+    scoring_unit: urls
+    gold:
+      - {url: "https://github.com/torvalds/linux", match: prefix}
+      - {url: "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git", match: prefix}
+    verification: HTTP 200 for GitHub (2026-11-28); kernel.org is the primary official tree
+
+  - key: github-fastapi
+    text: Where is the GitHub repository for FastAPI?
+    scoring_unit: urls
+    gold:
+      - {url: "https://github.com/fastapi/fastapi", match: prefix}
+      - {url: "https://github.com/tiangolo/fastapi", match: prefix}
+    verification: HTTP 200 (2026-11-28); tiangolo/fastapi is the old official address (redirects)
+
+  - key: pypi-requests
+    text: Where is the PyPI page for the Python requests library?
+    scoring_unit: urls
+    gold:
+      - {url: "https://pypi.org/project/requests/", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = release pages
+
+  - key: npm-react
+    text: Where is the npm package page for React?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.npmjs.com/package/react", match: prefix}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  - key: stackoverflow-undo-commit
+    text: Where is the Stack Overflow question "How do I undo the most recent local commits in Git?"
+    scoring_unit: urls
+    gold:
+      - {url: "https://stackoverflow.com/questions/927358", match: prefix}
+    verification: blocks bots (HTTP 403); open in a browser; prefix = question URL with its slug
+
+  # --- Reference articles (6) -----------------------------------------------
+  - key: wiki-turing-test
+    text: Where is the English Wikipedia article about the Turing test?
+    scoring_unit: urls
+    gold:
+      - {url: "https://en.wikipedia.org/wiki/Turing_test"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: wiki-cap-theorem
+    text: Where is the English Wikipedia article about the CAP theorem?
+    scoring_unit: urls
+    gold:
+      - {url: "https://en.wikipedia.org/wiki/CAP_theorem"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: wiki-byzantine-fault
+    text: Where is the English Wikipedia article about the Byzantine generals problem?
+    scoring_unit: urls
+    gold:
+      - {url: "https://en.wikipedia.org/wiki/Byzantine_fault"}
+      - {url: "https://en.wikipedia.org/wiki/Byzantine_generals_problem"}
+    verification: HTTP 200 (2026-11-28); second URL redirects to the first
+
+  - key: britannica-photosynthesis
+    text: Where is the Encyclopaedia Britannica article on photosynthesis?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.britannica.com/science/photosynthesis", match: prefix}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  - key: osm-map-features
+    text: Where is the OpenStreetMap wiki page listing map features?
+    scoring_unit: urls
+    gold:
+      - {url: "https://wiki.openstreetmap.org/wiki/Map_features"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: letsencrypt-how-it-works
+    text: Where is the Let's Encrypt page that explains how it works?
+    scoring_unit: urls
+    gold:
+      - {url: "https://letsencrypt.org/how-it-works/"}
+    verification: HTTP 200 (2026-11-28)
+
+  # --- Government, health, culture (12) -------------------------------------
+  - key: us-constitution-transcript
+    text: Where is the full transcript of the US Constitution on the National Archives website?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.archives.gov/founding-docs/constitution-transcript"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: udhr-un
+    text: Where is the Universal Declaration of Human Rights on the United Nations website?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.un.org/en/about-us/universal-declaration-of-human-rights"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: gutenberg-pride-prejudice
+    text: Where is the Project Gutenberg ebook of Pride and Prejudice?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.gutenberg.org/ebooks/1342", match: prefix}
+    verification: blocks bots (HTTP 503); open in a browser
+
+  - key: who-malaria-factsheet
+    text: Where is the World Health Organization fact sheet on malaria?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.who.int/news-room/fact-sheets/detail/malaria"}
+    verification: HTTP 200 (2026-11-28)
+
+  - key: cdc-measles
+    text: Where is the CDC's main page about measles?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.cdc.gov/measles/", match: prefix}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  - key: mayo-type2-diabetes
+    text: Where is the Mayo Clinic page on the symptoms and causes of type 2 diabetes?
+    scoring_unit: urls
+    gold:
+      # Full page URL so a reviewer can open it; prefix tolerates query variants (?p=1).
+      - {url: "https://www.mayoclinic.org/diseases-conditions/type-2-diabetes/symptoms-causes/syc-20351193", match: prefix}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  - key: imdb-shawshank
+    text: Where is the IMDb page for the film The Shawshank Redemption?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.imdb.com/title/tt0111161/", match: prefix}
+    verification: HTTP 202 (bot check); open in a browser
+
+  - key: olympics-tokyo-2020
+    text: Where is the official Olympics page for the Tokyo 2020 Olympic Games?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.olympics.com/en/olympic-games/tokyo-2020", match: prefix}
+    verification: automated check timed out; open in a browser
+
+  - key: british-museum-rosetta
+    text: Where is the British Museum collection page for the Rosetta Stone?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.britishmuseum.org/collection/object/Y_EA24"}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  - key: nobel-curie-1903
+    text: Where is the Nobel Prize facts page for Marie Curie's 1903 Nobel Prize in Physics?
+    scoring_unit: urls
+    gold:
+      - {url: "https://www.nobelprize.org/prizes/physics/1903/marie-curie/", match: prefix}
+    verification: HTTP 200 (2026-11-28); prefix = facts/biography subpages
+
+  - key: unesco-great-wall
+    text: Where is the UNESCO World Heritage List page for the Great Wall of China?
+    scoring_unit: urls
+    gold:
+      - {url: "https://whc.unesco.org/en/list/438", match: prefix}
+    verification: blocks bots (HTTP 403); open in a browser
+
+  - key: nist-fips-197
+    text: Where is the NIST publication page for FIPS 197, the AES standard?
+    scoring_unit: urls
+    gold:
+      - {url: "https://csrc.nist.gov/pubs/fips/197/final"}
+    verification: HTTP 200 (2026-11-28)

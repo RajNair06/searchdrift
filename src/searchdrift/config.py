@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     tavily_api_key: SecretStr | None = None
     exa_api_key: SecretStr | None = None
     serper_api_key: SecretStr | None = None
+    firecrawl_api_key: SecretStr | None = None
 
 
 @lru_cache

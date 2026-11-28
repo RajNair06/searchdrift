@@ -37,6 +37,7 @@ SearchDrift hits all three.
 
 - **Gold set v1:** about 150 questions, stable only (answers settled for at least a year), for drift detection. Versioned. *(Changed 2026-11-22: fresh questions for measuring freshness moved to after the MVP — see `entities/Question.md` §4.)* Each question has a defined scoring unit: answer entities or relevant URLs, depending on its type.
 - **3 vendors** (e.g. Tavily, Exa, Serper) behind one adapter interface. Pick based on free-tier limits.
+  - *Note (2026-11-27): Firecrawl added as a 4th vendor (Tavily, Exa, Serper, Firecrawl). The week 2 "scored run across 3 vendors" now covers 4.*
 - **Two measurement tiers:**
   - Tier 1, direct vendor (the primary drift signal): fixed query → raw results → scored. No agent noise.
   - Tier 2, agent-in-the-loop (secondary): an LLM agent picks queries and tools.

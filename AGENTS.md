@@ -158,8 +158,9 @@ OpenTelemetry + Prometheus/Grafana (week 6)
 
 ## Credits and keys
 
-- Search vendors in `.env`: Tavily (1,000/month), Exa (2,500 one-time),
-  Serper (2,500 one-time), Firecrawl and SerpApi (not in the MVP's 3 vendors).
+- Search vendors in `.env`: Tavily (1,000/month), Exa ($10/month ≈ 1,428
+  `auto` searches), Serper (2,500 one-time), Firecrawl (1,000 credits/month, 2 credits per
+  search; added as a 4th MVP vendor 2026-11-27). SerpApi is not in the MVP.
 - LLMs: Gemini free tier, Groq free tier, local Ollama.
 - Free credits are scarce: never make a live call that a cassette could serve.
   Live calls should be deliberate and budget-checked.
@@ -172,9 +173,13 @@ See `PROGRESS.md` (local, gitignored) for the current position and session log.
 - Done: `docs/project.md`, `docs/plan.md`, and locked deep dives for all week 1
   entities in `docs/entities/`: Question, GoldSet, Vendor, Run, Trial, Cassette,
   LedgerEntry.
-- Week 1 build in progress: project skeleton done (uv, Compose with Postgres
-  on host port 15432 and Redis on 16379, FastAPI `/health`). Next chunk:
-  Alembic schema v1. Details in the week 1 checklist in `PROGRESS.md`.
+- Week 1 build done (schema, 3 adapters, cassettes, CI replay-only, 50 gold
+  questions). Week 2: credit ledger done; Score.md locked; Firecrawl added as a
+  4th vendor; scoring done as pure functions (chunks 3–4); Score table +
+  `score_trial()`/`score_run()` done with P/R/F1 (chunk 5; rank metrics deferred,
+  Score.md §9). Chunk 6 done: GoldSet v1 = 100 questions
+  (`goldsets/v1.yaml`), validated (`gold.py`), synced and **frozen** (`gold_store.py`,
+  `scripts/load_gold_set.py`). Next: chunk 7, the Tier-1 runner in replay mode. Chunk list in `PROGRESS.md`.
 
 ## Docs layout
 
