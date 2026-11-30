@@ -16,6 +16,7 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from searchdrift.enums import GoldSetStatus
 from searchdrift.gold import UNVERIFIED, GoldQuestion, GoldSetFile
 from searchdrift.models import GoldSet, Question
 
@@ -57,7 +58,7 @@ async def sync_gold_set(db: AsyncSession, gold_file: GoldSetFile) -> GoldSet:
         gold_set = GoldSet(version=gold_file.version, description=gold_file.description)
         db.add(gold_set)
         await db.flush()
-    elif gold_set.status == "frozen":
+    elif gold_set.status == GoldSetStatus.FROZEN:
         v = gold_file.version
         raise GoldSetFrozenError(f"GoldSet v{v} is frozen; corrections go into v{v + 1}")
 
@@ -123,7 +124,7 @@ async def freeze_gold_set(db: AsyncSession, version: int) -> GoldSet:
     gold_set = await _lock_gold_set(db, version)
     if gold_set is None:
         raise LookupError(f"GoldSet v{version} not found")
-    if gold_set.status == "frozen":
+    if gold_set.status == GoldSetStatus.FROZEN:
         raise GoldSetFrozenError(f"GoldSet v{version} is already frozen")
 
     questions = await _questions_of(db, gold_set)
@@ -150,7 +151,7 @@ async def freeze_gold_set(db: AsyncSession, version: int) -> GoldSet:
 
     gold_set.content_hash = compute_content_hash(questions)
     gold_set.frozen_at = datetime.now(UTC)
-    gold_set.status = "frozen"
+    gold_set.status = GoldSetStatus.FROZEN
     await db.flush()
     return gold_set
 

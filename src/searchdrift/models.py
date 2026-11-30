@@ -12,6 +12,7 @@ alembic/env.py can see every table via Base.metadata.
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
 from sqlalchemy import (
     Boolean,
@@ -28,8 +29,56 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 from searchdrift.db import Base
+from searchdrift.enums import (
+    BudgetPeriod,
+    ErrorKind,
+    GoldSetStatus,
+    LedgerState,
+    RunStatus,
+    ScoringUnit,
+    TrialStatus,
+)
+
+# ---------------------------------------------------------------------------
+# Fixed-value columns: Python check + database check
+# ---------------------------------------------------------------------------
+
+
+class EnumText(TypeDecorator):
+    """A TEXT column whose values must be members of one StrEnum.
+
+    Writing: the value is converted with enum_cls(value), so an unknown string
+    raises ValueError at flush, before any SQL is sent (Python layer).
+    Reading: the stored text comes back as the enum member, not a bare str.
+    The column in Postgres is plain TEXT; the CHECK below is the database layer.
+    """
+
+    impl = Text
+    cache_ok = True  # safe: the only state is the enum class, which is immutable
+
+    def __init__(self, enum_cls: type[StrEnum]):
+        super().__init__()
+        self.enum_cls = enum_cls
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        return self.enum_cls(value).value  # ValueError on an unknown value
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return self.enum_cls(value)
+
+
+def check_in(column: str, enum_cls: type[StrEnum], name: str) -> CheckConstraint:
+    """CHECK (column IN (...)) built from the enum, so the lists can't differ."""
+    values = ", ".join(f"'{member.value}'" for member in enum_cls)
+    return CheckConstraint(f"{column} IN ({values})", name=name)
+
 
 # ---------------------------------------------------------------------------
 # GoldSet — one version of the exam (v1, v2, …)
@@ -49,7 +98,9 @@ class GoldSet(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     version: Mapped[int] = mapped_column(Integer, unique=True)
     description: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(Text, server_default="draft")
+    status: Mapped[GoldSetStatus] = mapped_column(
+        EnumText(GoldSetStatus), server_default=GoldSetStatus.DRAFT.value
+    )
     frozen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     content_hash: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
@@ -64,6 +115,7 @@ class GoldSet(Base):
 
     __table_args__ = (
         CheckConstraint("version > 0", name="ck_gold_sets_version_positive"),
+        check_in("status", GoldSetStatus, "ck_gold_sets_status"),
         # frozen ⟺ frozen_at is set
         CheckConstraint(
             "(status = 'frozen') = (frozen_at IS NOT NULL)",
@@ -95,7 +147,7 @@ class Vendor(Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True)  # natural key: 'tavily'
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
     budget_calls: Mapped[int] = mapped_column(Integer)
-    budget_period: Mapped[str] = mapped_column(Text)  # 'monthly' or 'total'
+    budget_period: Mapped[BudgetPeriod] = mapped_column(EnumText(BudgetPeriod))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -107,10 +159,7 @@ class Vendor(Base):
 
     __table_args__ = (
         CheckConstraint("budget_calls >= 0", name="ck_vendors_budget_non_negative"),
-        CheckConstraint(
-            "budget_period IN ('monthly', 'total')",
-            name="ck_vendors_budget_period",
-        ),
+        check_in("budget_period", BudgetPeriod, "ck_vendors_budget_period"),
     )
 
 
@@ -136,7 +185,7 @@ class Question(Base):
     )
     key: Mapped[str] = mapped_column(Text)  # human-readable ID, e.g. 'python-creator'
     text: Mapped[str] = mapped_column(Text)
-    scoring_unit: Mapped[str] = mapped_column(Text)  # 'entities' or 'urls'
+    scoring_unit: Mapped[ScoringUnit] = mapped_column(EnumText(ScoringUnit))
     gold: Mapped[dict] = mapped_column(JSONB)
     verification: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
@@ -151,10 +200,7 @@ class Question(Base):
         # Same key can't appear twice in one GoldSet.
         # Also creates an index starting with gold_set_id for fast lookups.
         UniqueConstraint("gold_set_id", "key", name="uq_questions_gold_set_key"),
-        CheckConstraint(
-            "scoring_unit IN ('entities', 'urls')",
-            name="ck_questions_scoring_unit",
-        ),
+        check_in("scoring_unit", ScoringUnit, "ck_questions_scoring_unit"),
     )
 
 
@@ -181,7 +227,9 @@ class Run(Base):
     )
     config: Mapped[dict] = mapped_column(JSONB)
     code_version: Mapped[str] = mapped_column(Text)  # git SHA
-    status: Mapped[str] = mapped_column(Text, server_default="pending")
+    status: Mapped[RunStatus] = mapped_column(
+        EnumText(RunStatus), server_default=RunStatus.PENDING.value
+    )
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -194,10 +242,7 @@ class Run(Base):
     trials: Mapped[list["Trial"]] = relationship(back_populates="run")
 
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('pending', 'running', 'completed', 'failed')",
-            name="ck_runs_status",
-        ),
+        check_in("status", RunStatus, "ck_runs_status"),
     )
 
 
@@ -266,12 +311,14 @@ class Trial(Base):
         ForeignKey("vendors.id", ondelete="RESTRICT"),
     )
     repeat_index: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(Text, server_default="pending")
+    status: Mapped[TrialStatus] = mapped_column(
+        EnumText(TrialStatus), server_default=TrialStatus.PENDING.value
+    )
     cassette_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid,
         ForeignKey("cassettes.id", ondelete="RESTRICT"),
     )
-    error_kind: Mapped[str | None] = mapped_column(Text)
+    error_kind: Mapped[ErrorKind | None] = mapped_column(EnumText(ErrorKind))
     error: Mapped[str | None] = mapped_column(Text)
 
     # Relationships
@@ -305,14 +352,8 @@ class Trial(Base):
             "repeat_index >= 1",
             name="ck_trials_repeat_positive",
         ),
-        CheckConstraint(
-            "status IN ('pending', 'running', 'succeeded', 'failed', 'skipped')",
-            name="ck_trials_status",
-        ),
-        CheckConstraint(
-            "error_kind IN ('timeout', 'http_error', 'parse_error', 'replay_miss')",
-            name="ck_trials_error_kind",
-        ),
+        check_in("status", TrialStatus, "ck_trials_status"),
+        check_in("error_kind", ErrorKind, "ck_trials_error_kind"),
     )
 
 
@@ -342,7 +383,9 @@ class LedgerEntry(Base):
         Uuid,
         ForeignKey("trials.id", ondelete="RESTRICT"),
     )
-    state: Mapped[str] = mapped_column(Text, server_default="reserved")
+    state: Mapped[LedgerState] = mapped_column(
+        EnumText(LedgerState), server_default=LedgerState.RESERVED.value
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -360,10 +403,7 @@ class LedgerEntry(Base):
             "(state = 'reserved') = (resolved_at IS NULL)",
             name="ck_ledger_entries_reserved_resolved",
         ),
-        CheckConstraint(
-            "state IN ('reserved', 'settled', 'released', 'uncertain')",
-            name="ck_ledger_entries_state",
-        ),
+        check_in("state", LedgerState, "ck_ledger_entries_state"),
         # Budget checks count one vendor's entries in a period — this index
         # makes that fast.
         Index("ix_ledger_entries_vendor_created", "vendor_id", "created_at"),

@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from searchdrift.enums import ScoringUnit
 from searchdrift.scoring import normalize_text
 
 UNVERIFIED = "UNVERIFIED"  # marker in `verification` until a human checks it
@@ -66,12 +67,12 @@ class _QuestionBase(_Strict):
 
 
 class EntityQuestion(_QuestionBase):
-    scoring_unit: Literal["entities"]
+    scoring_unit: Literal[ScoringUnit.ENTITIES]
     gold: list[GoldEntity] = Field(min_length=1)
 
 
 class UrlQuestion(_QuestionBase):
-    scoring_unit: Literal["urls"]
+    scoring_unit: Literal[ScoringUnit.URLS]
     gold: list[GoldUrl] = Field(min_length=1)
 
 

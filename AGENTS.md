@@ -179,7 +179,12 @@ See `PROGRESS.md` (local, gitignored) for the current position and session log.
   `score_trial()`/`score_run()` done with P/R/F1 (chunk 5; rank metrics deferred,
   Score.md §9). Chunk 6 done: GoldSet v1 = 100 questions
   (`goldsets/v1.yaml`), validated (`gold.py`), synced and **frozen** (`gold_store.py`,
-  `scripts/load_gold_set.py`). Next: chunk 7, the Tier-1 runner in replay mode. Chunk list in `PROGRESS.md`.
+  `scripts/load_gold_set.py`). Fixed-value columns use StrEnums (`enums.py`) +
+  DB CHECKs. Chunks 7–8 done: `runner.py` (`create_run`, `execute_run` replay +
+  live; live trial = reserve+commit → HTTP with no txn → record+settle+commit →
+  score). Vendor rows come from migration `e5f6a7b8c9d0`; the DB owns
+  `enabled`/budgets, checked on every live call. Next: chunk 9, Redis rate
+  limiter. Chunk list in `PROGRESS.md`.
 
 ## Docs layout
 

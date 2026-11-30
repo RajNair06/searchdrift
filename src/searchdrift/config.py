@@ -27,6 +27,18 @@ class Settings(BaseSettings):
     serper_api_key: SecretStr | None = None
     firecrawl_api_key: SecretStr | None = None
 
+    def api_key(self, vendor_id: str) -> str:
+        """The API key for a vendor. Raises if it isn't set.
+
+        Field name convention: `<vendor_id>_api_key` (env var `<VENDOR_ID>_API_KEY`).
+        """
+        key = getattr(self, f"{vendor_id}_api_key", None)
+        if key is None:
+            raise ValueError(
+                f"No API key for {vendor_id}: set {vendor_id.upper()}_API_KEY in .env"
+            )
+        return key.get_secret_value()
+
 
 @lru_cache
 def get_settings() -> Settings:

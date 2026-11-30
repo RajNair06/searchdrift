@@ -17,6 +17,7 @@ import unicodedata
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
+from searchdrift.enums import ScoringUnit
 from searchdrift.vendors.types import SearchResult
 
 # Characters of result text searched for entities (after normalisation).
@@ -190,7 +191,7 @@ def _dedupe(results: list[SearchResult]) -> list[SearchResult]:
 
 def score_results(
     results: list[SearchResult],
-    scoring_unit: str,
+    scoring_unit: ScoringUnit,
     gold: list[dict],
     text_limit: int = TEXT_LIMIT,
 ) -> ScoreResult:
@@ -208,7 +209,7 @@ def score_results(
     Raises:
         ValueError: unknown scoring_unit, or empty gold (recall undefined).
     """
-    if scoring_unit not in ("entities", "urls"):
+    if scoring_unit not in ScoringUnit:  # also catches a bare str typo
         raise ValueError(f"Unknown scoring_unit: {scoring_unit!r}")
     if not gold:
         raise ValueError("Gold answer is empty: recall would divide by zero")
@@ -222,7 +223,7 @@ def score_results(
     relevant_ranks: list[int] = []
 
     for result in unique:
-        if scoring_unit == "entities":
+        if scoring_unit == ScoringUnit.ENTITIES:
             text = entity_text(result, text_limit)
             hits = {
                 i

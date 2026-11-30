@@ -122,6 +122,13 @@ wouldn't be stable.
 This adds one setting to the Run's config: `replay_from_run_id` (required when
 `mode = replay`).
 
+> **2026-11-30 note (chunk 7):** a source trial that failed **without** a
+> cassette (timeout, connection error) replays as `replay_miss`, not as its
+> original `timeout`: there is no recording to find. Its replay is excluded as
+> "our fault" while the original counted against the vendor. Fine for tests and
+> re-grading; revisit if replay runs ever feed reports. A recorded 4xx/5xx now
+> replays as `http_error` (it used to come back as a success).
+
 ## 7. Fields
 
 | Field | Type | Null? | Why it exists |

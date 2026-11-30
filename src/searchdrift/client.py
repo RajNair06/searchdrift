@@ -6,13 +6,20 @@ This module wraps httpx with:
 - Auth header injection (via adapter.add_auth_headers)
 - Latency measurement (for cassette recording)
 
-One VendorClient per vendor per run. Create at run start, close at run end.
+One VendorClient per vendor, reused for many calls. Its lifetime is owned by
+the caller of the runner (open_vendor_clients): one CLI invocation now, one
+worker process in week 3. Never one client per call: that pays a TCP + TLS
+handshake on every request.
 """
 
 import time
+from collections.abc import AsyncIterator, Iterable
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
 
+from searchdrift.config import Settings
+from searchdrift.vendors import get_adapter
 from searchdrift.vendors.types import HttpRequest, VendorAdapter
 
 
@@ -102,3 +109,27 @@ class VendorClient:
     async def __aexit__(self, exc_type, exc_val, exc_tb):
         """Context manager exit - ensures client is closed."""
         await self.close()
+
+
+@asynccontextmanager
+async def open_vendor_clients(
+    vendor_ids: Iterable[str], settings: Settings
+) -> AsyncIterator[dict[str, VendorClient]]:
+    """Open one VendorClient per vendor; close them all on exit, even on error.
+
+    Every API key is looked up BEFORE any client opens, so a missing key fails
+    before the first trial instead of halfway through a run.
+
+    Usage:
+        async with open_vendor_clients(config.vendors, get_settings()) as clients:
+            await execute_run(db, run_id, clients=clients)
+    """
+    keys = {vendor_id: settings.api_key(vendor_id) for vendor_id in vendor_ids}
+    async with AsyncExitStack() as stack:
+        # The stack calls each client's __aexit__ (close) in reverse order.
+        yield {
+            vendor_id: await stack.enter_async_context(
+                VendorClient(get_adapter(vendor_id), key)
+            )
+            for vendor_id, key in keys.items()
+        }

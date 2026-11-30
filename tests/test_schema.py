@@ -72,16 +72,18 @@ async def test_vendor_budget_non_negative(db: AsyncSession):
 
 
 async def test_vendor_budget_period_valid(db: AsyncSession):
-    """Vendor budget_period must be 'monthly' or 'total' (enforced by CHECK)."""
-    v = Vendor(
-        id="test-vendor",
-        enabled=True,
-        budget_calls=100,
-        budget_period="weekly",  # invalid
-    )
-    db.add(v)
+    """Vendor budget_period must be 'monthly' or 'total' (enforced by CHECK).
+
+    Raw SQL on purpose: the ORM now rejects 'weekly' in Python before sending
+    anything (tests/test_enums.py), so only raw SQL reaches the DB CHECK.
+    """
     with pytest.raises(IntegrityError, match="ck_vendors_budget_period"):
-        await db.flush()
+        await db.execute(
+            text(
+                "INSERT INTO vendors (id, enabled, budget_calls, budget_period) "
+                "VALUES ('test-vendor', true, 100, 'weekly')"
+            )
+        )
 
 
 async def test_question_unique_key_per_gold_set(db: AsyncSession):
@@ -217,3 +219,17 @@ async def test_gold_set_frozen_requires_frozen_at(db: AsyncSession):
     db.add(gs)
     with pytest.raises(IntegrityError, match="ck_gold_sets_frozen_at"):
         await db.flush()
+
+
+async def test_vendor_rows_come_from_migration(db: AsyncSession):
+    """Migration e5f6a7b8c9d0 creates the 4 MVP vendors (CI included), no script needed.
+
+    Only existence is checked: enabled/budget belong to the database after that.
+    """
+    ids = (
+        await db.scalars(
+            text("SELECT id FROM vendors WHERE id IN ('tavily', 'exa', 'serper', 'firecrawl')")
+        )
+    ).all()
+    assert sorted(ids) == ["exa", "firecrawl", "serper", "tavily"]
+

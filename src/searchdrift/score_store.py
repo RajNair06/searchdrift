@@ -17,6 +17,7 @@ from sqlalchemy import Row, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from searchdrift.enums import TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial
 from searchdrift.scoring import ScoreResult, score_results
 from searchdrift.vendors import get_adapter
@@ -68,7 +69,7 @@ async def _load_succeeded(db: AsyncSession, condition) -> Sequence[Row]:
         )
         .join(Question, Question.id == Trial.question_id)
         .join(Cassette, Cassette.id == Trial.cassette_id)
-        .where(condition, Trial.status == "succeeded")
+        .where(condition, Trial.status == TrialStatus.SUCCEEDED)
     )
     result = await db.execute(stmt)
     return result.all()

@@ -13,7 +13,12 @@ import uuid
 
 import pytest
 
-from searchdrift.ledger import BudgetExceededError, reserve_credit, settle_credit
+from searchdrift.ledger import (
+    BudgetExceededError,
+    VendorDisabledError,
+    reserve_credit,
+    settle_credit,
+)
 from searchdrift.models import GoldSet, LedgerEntry, Question, Run, Trial, Vendor
 
 
@@ -90,6 +95,31 @@ async def test_reserve_credit_success(db):
     assert entry.trial_id == trial.id
     assert entry.state == "reserved"
     assert entry.resolved_at is None
+
+
+@pytest.mark.asyncio
+async def test_reserve_credit_vendor_disabled(db):
+    """Kill switch: a disabled vendor gets no reservation, so no live call."""
+    vendor_id = "test-reserve-disabled"
+    vendor = await _create_vendor(db, vendor_id, budget=10)
+    trial = await _create_trial(db, vendor_id, gold_set_version=90101, question_key="q1")
+    vendor.enabled = False
+    await db.flush()
+
+    with pytest.raises(VendorDisabledError):
+        await reserve_credit(db, vendor_id, trial.id)
+
+
+@pytest.mark.asyncio
+async def test_settle_credit_rejects_reserved(db):
+    """Settling means choosing a FINAL state; 'reserved' isn't one."""
+    vendor_id = "test-settle-reserved"
+    await _create_vendor(db, vendor_id)
+    trial = await _create_trial(db, vendor_id, gold_set_version=90102, question_key="q1")
+    await reserve_credit(db, vendor_id, trial.id)
+
+    with pytest.raises(ValueError, match="final state"):
+        await settle_credit(db, trial.id, "reserved")
 
 
 @pytest.mark.asyncio

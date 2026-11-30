@@ -41,22 +41,6 @@ TEST_QUESTION_KEYS = ["python-creator", "python-asyncio-docs"]
 VENDOR_IDS = sys.argv[1:] or ["tavily", "exa", "serper", "firecrawl"]
 
 
-def get_api_key(vendor_id: str, settings) -> str:
-    """Get the API key for a vendor from settings."""
-    key_map = {
-        "tavily": settings.tavily_api_key,
-        "exa": settings.exa_api_key,
-        "serper": settings.serper_api_key,
-        "firecrawl": settings.firecrawl_api_key,
-    }
-    key = key_map.get(vendor_id)
-    if key is None:
-        raise ValueError(
-            f"No API key for {vendor_id}. Set {vendor_id.upper()}_API_KEY in .env"
-        )
-    return key.get_secret_value()
-
-
 async def run_live_queries():
     """Query the chosen vendors with 2 gold questions."""
     settings = get_settings()
@@ -81,7 +65,7 @@ async def run_live_queries():
             if len(questions) != len(TEST_QUESTION_KEYS):
                 missing = set(TEST_QUESTION_KEYS) - set(questions.keys())
                 print(f"ERROR: Questions not found in DB: {missing}")
-                print("Run scripts/seed_data.py first.")
+                print("Run `uv run alembic upgrade head` first (it creates the vendor rows).")
                 return
 
             # Verify vendors exist
@@ -89,7 +73,7 @@ async def run_live_queries():
                 vendor = await session.get(Vendor, vid)
                 if vendor is None:
                     print(f"ERROR: Vendor '{vid}' not in database.")
-                    print("Run scripts/seed_data.py first.")
+                    print("Run `uv run alembic upgrade head` first (it creates the vendor rows).")
                     return
 
             print("Questions loaded:")
@@ -110,7 +94,7 @@ async def run_live_queries():
                 for vendor_id in VENDOR_IDS:
                     print(f"\n  → Querying {vendor_id}...")
                     adapter = get_adapter(vendor_id)
-                    api_key = get_api_key(vendor_id, settings)
+                    api_key = settings.api_key(vendor_id)
 
                     async with VendorClient(adapter, api_key) as client:
                         result = await execute_trial(

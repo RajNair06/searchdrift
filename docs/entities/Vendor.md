@@ -209,6 +209,16 @@ plain field edits, reversible, with no side effects.
 - **Disabled ≠ deleted.** Never delete a vendor row: past trials and ledger
   entries point at it. Disable it instead.
 
+> **2026-11-30 note (decided for chunk 8):** vendor state is live data.
+> (1) Rows are created by an Alembic data migration (this doc's §7 plan; the
+> week-1 `scripts/seed_data.py` gets retired). After creation the DB is the only
+> source of truth for `enabled` and `budget_calls`; nothing re-seeds over them.
+> (2) `enabled` and the budget are read inside `reserve_credit`, under the
+> vendor-row lock, before **every** live call, so a kill switch or budget change
+> applies to the very next call, even mid-run. `create_run`'s checks are only a
+> fail-fast pre-check. (3) Keep a retired vendor's adapter as well as its row:
+> without it, old runs can't be replayed or re-scored.
+
 ## 9. Not in this version
 
 | Idea | When |

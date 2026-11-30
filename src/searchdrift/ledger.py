@@ -15,13 +15,19 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from searchdrift.cassette import ExecuteResult
+from searchdrift.enums import BudgetPeriod, LedgerState
 from searchdrift.models import LedgerEntry, Vendor
+
+# Entries that count against the budget. RELEASED is the only one that doesn't:
+# "when unsure, count it" (LedgerEntry.md §4).
+COUNTED_STATES = (LedgerState.RESERVED, LedgerState.SETTLED, LedgerState.UNCERTAIN)
 
 
 class BudgetExceededError(Exception):
     """Raised when a vendor's credit budget is exhausted.
 
-    The runner catches this and sets the trial status to 'skipped'.
+    The runner aborts the run: run → failed, unfinished trials → skipped.
     """
 
     def __init__(self, vendor_id: str, used: int, budget: int):
@@ -31,6 +37,35 @@ class BudgetExceededError(Exception):
         super().__init__(
             f"Budget exceeded for {vendor_id}: {used}/{budget} credits used"
         )
+
+
+class VendorDisabledError(Exception):
+    """The vendor's kill switch is off (vendors.enabled = false).
+
+    Checked on every reservation, so flipping it stops the very next live call,
+    even mid-run. The runner aborts the run, like BudgetExceededError.
+    """
+
+    def __init__(self, vendor_id: str):
+        self.vendor_id = vendor_id
+        super().__init__(f"Vendor {vendor_id} is disabled")
+
+
+async def credits_used(db: AsyncSession, vendor: Vendor) -> int:
+    """Counted ledger entries of this vendor in its current budget period."""
+    query = select(func.count()).select_from(LedgerEntry).where(
+        LedgerEntry.vendor_id == vendor.id,
+        LedgerEntry.state.in_(COUNTED_STATES),
+    )
+    if vendor.budget_period == BudgetPeriod.MONTHLY:
+        # Calendar month, UTC. (Tavily resets on the billing date; the budget
+        # margin absorbs the difference, LedgerEntry.md §7.)
+        month_start = datetime.now(UTC).replace(
+            day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+        query = query.where(LedgerEntry.created_at >= month_start)
+    # TOTAL: every entry ever counts.
+    return (await db.execute(query)).scalar_one()
 
 
 async def reserve_credit(
@@ -53,6 +88,7 @@ async def reserve_credit(
         The created LedgerEntry (state='reserved')
 
     Raises:
+        VendorDisabledError: if the vendor's kill switch is off
         BudgetExceededError: if the vendor's budget is exhausted
 
     Why the FOR UPDATE lock:
@@ -64,44 +100,30 @@ async def reserve_credit(
         Row locks on vendor_id='tavily' only block other tavily checks.
         A table lock would block Exa and Serper too.
     """
-    # Step 1: Lock the vendor row and load budget info
-    vendor = await db.get(Vendor, vendor_id, with_for_update=True)
+    # Step 1: Lock the vendor row and load enabled + budget. populate_existing:
+    # re-read the row from the DB even if this session already holds a copy,
+    # so a kill switch or budget change committed a moment ago is seen.
+    vendor = await db.get(
+        Vendor, vendor_id, with_for_update=True, populate_existing=True
+    )
 
     if vendor is None:
         raise ValueError(f"Vendor '{vendor_id}' not found")
 
-    # Step 2: Calculate the period start based on budget_period
-    if vendor.budget_period == "monthly":
-        now = datetime.now(UTC)
-        period_start = now.replace(
-            day=1, hour=0, minute=0, second=0, microsecond=0
-        )
-    else:
-        # "total" — count all entries ever
-        period_start = None
+    # Step 2: Kill switch
+    if not vendor.enabled:
+        raise VendorDisabledError(vendor_id)
 
-    # Step 3: Count entries in the current period
-    query = select(func.count()).select_from(LedgerEntry).where(
-        LedgerEntry.vendor_id == vendor_id,
-        # Count reserved, settled, and uncertain (all count as spent)
-        LedgerEntry.state.in_(["reserved", "settled", "uncertain"]),
-    )
-
-    if period_start is not None:
-        query = query.where(LedgerEntry.created_at >= period_start)
-
-    result = await db.execute(query)
-    used = result.scalar_one()
-
-    # Step 4: Check budget
+    # Step 3: Count what this period has used, and check the budget
+    used = await credits_used(db, vendor)
     if used >= vendor.budget_calls:
         raise BudgetExceededError(vendor_id, used, vendor.budget_calls)
 
-    # Step 5: Create the reservation
+    # Step 4: Create the reservation
     entry = LedgerEntry(
         vendor_id=vendor_id,
         trial_id=trial_id,
-        state="reserved",
+        state=LedgerState.RESERVED,
     )
     db.add(entry)
     await db.flush()  # Get the entry.id back
@@ -112,26 +134,29 @@ async def reserve_credit(
 async def settle_credit(
     db: AsyncSession,
     trial_id: UUID,
-    state: str,
+    state: LedgerState,
 ) -> LedgerEntry:
     """Settle a reserved credit after the live call completes.
 
     Updates the ledger entry's state to 'settled', 'released', or 'uncertain'.
+    Use settlement_state() to choose it from the call's outcome.
 
     Args:
         db: Database session
         trial_id: The trial whose credit to settle
         state: One of 'settled', 'released', 'uncertain'
-            - 'settled': the call completed (success or failure)
-            - 'released': the call was never made (e.g., cassette replay)
-            - 'uncertain': the call timed out (we don't know if the vendor charged us)
+            - 'settled': the vendor answered and charged (2xx)
+            - 'released': provably not charged (never sent, or rejected 4xx)
+            - 'uncertain': can't know (5xx, read timeout, dropped connection)
 
     Returns:
         The updated LedgerEntry
 
     Raises:
-        ValueError: if no reservation exists for this trial
+        ValueError: if no reservation exists for this trial, or state is RESERVED
     """
+    if state == LedgerState.RESERVED:
+        raise ValueError("settle_credit needs a final state, not RESERVED")
     query = select(LedgerEntry).where(LedgerEntry.trial_id == trial_id)
     result = await db.execute(query)
     entry = result.scalar_one_or_none()
@@ -144,3 +169,24 @@ async def settle_credit(
 
     await db.flush()
     return entry
+
+
+def settlement_state(result: ExecuteResult) -> LedgerState:
+    """Which final state a live call's ledger entry gets (LedgerEntry.md §4).
+
+    The line between RELEASED and UNCERTAIN: did the request leave our machine?
+    - never sent (connect error / connect timeout)  → RELEASED
+    - sent, no answer (read timeout, dropped)       → UNCERTAIN
+    - 2xx                                           → SETTLED (even if it won't parse)
+    - 4xx: rejected before any search was done      → RELEASED
+    - 5xx: the vendor may have done the work        → UNCERTAIN
+    """
+    if result.cassette is None:
+        return LedgerState.UNCERTAIN if result.request_sent else LedgerState.RELEASED
+    code = result.cassette.status_code
+    if code < 400:
+        return LedgerState.SETTLED
+    if code < 500:
+        # Assumption to verify per vendor (LedgerEntry.md §4): 4xx isn't charged.
+        return LedgerState.RELEASED
+    return LedgerState.UNCERTAIN

@@ -9,7 +9,8 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 
-from searchdrift.client import VendorClient
+from searchdrift.client import VendorClient, open_vendor_clients
+from searchdrift.config import Settings
 from searchdrift.vendors.tavily import TavilyAdapter
 from searchdrift.vendors.types import HttpRequest
 
@@ -147,3 +148,24 @@ async def test_vendor_client_latency_measurement():
 
             # Should be approximately 150ms
             assert 149 <= latency <= 151
+
+
+async def test_open_vendor_clients_one_per_vendor_closed_on_exit():
+    settings = Settings(_env_file=None, tavily_api_key="t-key", exa_api_key="e-key")
+
+    async with open_vendor_clients(["tavily", "exa"], settings) as clients:
+        assert set(clients) == {"tavily", "exa"}
+        assert clients["exa"].api_key == "e-key"
+        assert not clients["tavily"]._client.is_closed
+
+    assert all(c._client.is_closed for c in clients.values())
+
+
+async def test_open_vendor_clients_missing_key_fails_before_opening(monkeypatch):
+    monkeypatch.delenv("SERPER_API_KEY", raising=False)
+    settings = Settings(_env_file=None, tavily_api_key="t-key")
+
+    with pytest.raises(ValueError, match="SERPER_API_KEY"):
+        async with open_vendor_clients(["tavily", "serper"], settings):
+            pass  # never reached: keys are checked before any client opens
+

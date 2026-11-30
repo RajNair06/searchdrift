@@ -96,6 +96,8 @@ freezing makes "frozen" mean something you can trust without checking history.
 - `UNIQUE (version)` — one v1, one v2.
 - `CHECK ((status = 'frozen') = (frozen_at IS NOT NULL))` — frozen ⇔ has a freeze time.
 - `CHECK ((status = 'frozen') = (content_hash IS NOT NULL))` — frozen ⇔ has a fingerprint.
+
+> **2026-11-30 note:** the `status IN ('draft', 'frozen')` CHECK above was in this doc but missing from the week-1 migration; added by migration `d4e5f6a7b8c9`. In Python, `status` is now `GoldSetStatus` (`src/searchdrift/enums.py`).
 - `runs.gold_set_id` → `gold_sets.id` with `ON DELETE RESTRICT` — Postgres
   itself refuses to delete a GoldSet any Run points at. (`questions.gold_set_id`
   uses `ON DELETE CASCADE`: deleting a draft deletes its questions.)

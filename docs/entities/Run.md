@@ -148,6 +148,14 @@ job of its own: JSONB equality already ignores key order
 specific settings, which a whole-config hash can't answer. Which settings must
 match is defined in the Baseline doc (week 5).
 
+> **2026-11-30 note (chunk 7, `RunConfig` in `src/searchdrift/runner.py`):**
+> `adapters` is not stored yet. Adapter options are pinned in adapter code
+> (Tavily `search_depth: basic`, Exa `type: auto` + `highlights`), so
+> `code_version` already records them; storing options the code doesn't read
+> would be a false record. It returns when an option becomes configurable.
+> `k` is limited to 1–10 (Serper/Firecrawl pricing assumes ≤ 10 results).
+> `extra="forbid"`: an unknown setting is an error. `mode` is the `RunMode` enum.
+
 ## 7. State machine
 
 ```

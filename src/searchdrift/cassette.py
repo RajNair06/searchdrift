@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift.client import VendorClient
+from searchdrift.enums import ErrorKind
 from searchdrift.models import Cassette, Trial
 from searchdrift.vendors.types import HttpRequest, VendorAdapter
 
@@ -30,15 +31,24 @@ class ExecuteResult:
     Attributes:
         cassette: The cassette (recorded or replayed). None on failure.
         was_replay: True if the result came from a cassette, False if from a live call.
-        error_kind: None on success. One of: "replay_miss", "timeout",
-                    "http_error", "parse_error" on failure.
+        error_kind: None on success, the failure category otherwise.
         error: Human-readable error message. None on success.
+        request_sent: False only when the request provably never left our
+                      machine (connect error/timeout, no free pool slot).
+                      Decides released vs uncertain in the ledger.
     """
 
     cassette: Cassette | None
     was_replay: bool
-    error_kind: str | None = None
+    error_kind: ErrorKind | None = None
     error: str | None = None
+    request_sent: bool = True  # default = the safe assumption ("maybe charged")
+
+
+# Failures that happen before any byte of the request reaches the vendor.
+# Every other failure (read timeout, dropped connection) may come after the
+# vendor received it. Anything unknown counts as sent: the safe direction.
+NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
 
 
 def hash_request(request: HttpRequest) -> str:
@@ -116,8 +126,8 @@ async def find_cassette(
         )
         if cassette is None:
             # Replay miss - no recording for this trial in the source run
-            trial.status = "failed"
-            trial.error_kind = "replay_miss"
+            trial.status = TrialStatus.FAILED
+            trial.error_kind = ErrorKind.REPLAY_MISS
     """
     # Find the trial from the source run that matches our criteria
     query = (
@@ -251,6 +261,15 @@ async def execute_trial(
         )
 
         if cassette is not None:
+            # Replay must reproduce the source trial's outcome, failures too:
+            # a recorded 500 is an http_error now, exactly as it was live.
+            if cassette.status_code >= 400:
+                return ExecuteResult(
+                    cassette=cassette,
+                    was_replay=True,
+                    error_kind=ErrorKind.HTTP_ERROR,
+                    error=f"Vendor returned HTTP {cassette.status_code} (replayed)",
+                )
             return ExecuteResult(
                 cassette=cassette,
                 was_replay=True,
@@ -260,12 +279,14 @@ async def execute_trial(
         return ExecuteResult(
             cassette=None,
             was_replay=True,
-            error_kind="replay_miss",
+            error_kind=ErrorKind.REPLAY_MISS,
             error=f"No cassette found for replay (run={replay_from_run_id}, "
                   f"vendor={vendor_id}, repeat={repeat_index})",
         )
 
-    # Step 4: Live mode - send the request and record the response
+    # Step 4: Live mode - send the request and record the response.
+    # No database access happens before client.send(): the runner commits
+    # its reservation first, so the HTTP call runs with no transaction open.
     if client is None:
         raise ValueError("Live mode requires a VendorClient. Pass client=...")
 
@@ -275,15 +296,17 @@ async def execute_trial(
         return ExecuteResult(
             cassette=None,
             was_replay=False,
-            error_kind="timeout",
-            error=str(exc),
+            error_kind=ErrorKind.TIMEOUT,
+            error=f"{type(exc).__name__}: {exc}",
+            request_sent=not isinstance(exc, NOT_SENT),
         )
     except httpx.HTTPError as exc:
         return ExecuteResult(
             cassette=None,
             was_replay=False,
-            error_kind="http_error",
-            error=str(exc),
+            error_kind=ErrorKind.HTTP_ERROR,
+            error=f"{type(exc).__name__}: {exc}",
+            request_sent=not isinstance(exc, NOT_SENT),
         )
 
     # Record the cassette (even if the vendor returned an error status)
@@ -302,7 +325,7 @@ async def execute_trial(
         return ExecuteResult(
             cassette=cassette,
             was_replay=False,
-            error_kind="http_error",
+            error_kind=ErrorKind.HTTP_ERROR,
             error=f"Vendor returned HTTP {status_code}",
         )
 
