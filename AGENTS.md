@@ -183,8 +183,11 @@ See `PROGRESS.md` (local, gitignored) for the current position and session log.
   DB CHECKs. Chunks 7–8 done: `runner.py` (`create_run`, `execute_run` replay +
   live; live trial = reserve+commit → HTTP with no txn → record+settle+commit →
   score). Vendor rows come from migration `e5f6a7b8c9d0`; the DB owns
-  `enabled`/budgets, checked on every live call. Next: chunk 9, Redis rate
-  limiter. Chunk list in `PROGRESS.md`.
+  `enabled`/budgets, checked on every live call. Chunk 9 done: Redis
+  token-bucket limiter (`ratelimit.py`, Lua, per-vendor `rate_limit_per_min`
+  in the DB, waited on after T1 commits). Chunk 10 built (`report.py`,
+  `scripts/run_live.py`: estimate → "yes" → live → report → replay → exact
+  compare); the paid live run itself is still to do. Chunk list in `PROGRESS.md`.
 
 ## Docs layout
 

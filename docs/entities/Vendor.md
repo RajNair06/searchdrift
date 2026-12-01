@@ -85,7 +85,7 @@ to bypass the budget, because adapters have no way to send anything.
 | `budget_calls` | INTEGER, ≥ 0 | no | **Our own** cap on live calls in one budget period. Set well below the vendor's free tier (see §6). |
 | `budget_period` | TEXT, CHECK in (`monthly`, `total`) | no | Tavily's credits refresh monthly; Exa's and Serper's are one-time grants, so the cap is lifetime (`total`). |
 | `created_at` | TIMESTAMPTZ, default now() | no | Audit field. |
-| `rate_limit_per_min` | INTEGER | — | **Week 2**, with the Redis rate limiter. |
+| `rate_limit_per_min` | INTEGER, > 0, default 60 | no | Max live calls per minute, shared by every worker (Redis token bucket, `ratelimit.py`). Set below the vendor's published limit. Added 2026-12-01, see change log. |
 
 ### Natural key vs surrogate key (a deliberate difference from Question/GoldSet)
 
@@ -223,12 +223,23 @@ plain field edits, reversible, with no side effects.
 
 | Idea | When |
 |---|---|
-| `rate_limit_per_min` | Week 2 (Redis rate limiter) |
 | `credits_per_call` | Only if we use a vendor mode costing more than 1 credit |
 | Firecrawl, SerpApi | After the MVP |
 | Mock vendor | It's an adapter, not a row with a budget. Used in automated tests and the week 3 chaos test; never touches the ledger. |
 
 ## Change log
+
+- **2026-12-01 — `rate_limit_per_min` added (week 2, chunk 9).** Migration
+  `f6a7b8c9d0e1`: INTEGER NOT NULL, default 60, CHECK > 0. Starting values
+  sit below each vendor's published limit (checked 2026-11-30): Tavily 60
+  (limit 100/min), Exa 300 (10/s), Serper 120 (no published limit for free
+  credits; conservative), Firecrawl 8 (10/min on the free plan). Like
+  `enabled` and the budget, the DB owns the value after the migration and the
+  runner reads it fresh on every live call (right after `reserve_credit`
+  re-reads the locked row), so a change applies to the next call. The bucket
+  holds 1/10 of a minute's limit (at least 1), so a burst plus a full minute of
+  refill stays within 1.1× the limit. A missing Redis fails a live run before
+  it starts; replay never uses the limiter.
 
 - **2026-11-27 — Exa requests highlights, not full text.** The Exa adapter now
   sends `"contents": {"highlights": true}` (was `{"text": true}`) and joins the

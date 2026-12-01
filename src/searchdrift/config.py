@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     # Local default matches compose.yaml (host port 15432).
     database_url: str = "postgresql+asyncpg://searchdrift:searchdrift@localhost:15432/searchdrift"
+    # Local default matches compose.yaml (host port 16379).
+    redis_url: str = "redis://localhost:16379/0"
 
     # Vendor API keys. SecretStr hides the value in logs and reprs: printing
     # settings shows '**********' instead of the key. Optional until a live

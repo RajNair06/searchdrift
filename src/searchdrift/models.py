@@ -148,6 +148,8 @@ class Vendor(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
     budget_calls: Mapped[int] = mapped_column(Integer)
     budget_period: Mapped[BudgetPeriod] = mapped_column(EnumText(BudgetPeriod))
+    # Max live calls per minute, shared by every worker (Redis token bucket).
+    rate_limit_per_min: Mapped[int] = mapped_column(Integer, server_default="60")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -159,6 +161,7 @@ class Vendor(Base):
 
     __table_args__ = (
         CheckConstraint("budget_calls >= 0", name="ck_vendors_budget_non_negative"),
+        CheckConstraint("rate_limit_per_min > 0", name="ck_vendors_rate_limit_positive"),
         check_in("budget_period", BudgetPeriod, "ck_vendors_budget_period"),
     )
 

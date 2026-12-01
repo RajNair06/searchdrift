@@ -5,12 +5,16 @@ rolled back, so tests don't leave data behind, even when the code under test
 calls ``commit()`` (the runner commits once per trial).
 """
 
+import uuid
 from collections.abc import AsyncIterator
 
 import pytest
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift.api.app import app, lifespan
+from searchdrift.config import get_settings
+from searchdrift.ratelimit import RateLimiter
 
 
 @pytest.fixture
@@ -44,3 +48,25 @@ async def db() -> AsyncIterator[AsyncSession]:
             finally:
                 await session.close()
                 await outer.rollback()
+
+
+@pytest.fixture
+async def redis() -> AsyncIterator[Redis]:
+    """A client for the real Redis (compose locally, a service container in CI).
+
+    Tests use their own key prefix (see `limiter`) and this fixture deletes
+    those keys afterwards, so nothing leaks between tests.
+    """
+    client = Redis.from_url(get_settings().redis_url)
+    try:
+        yield client
+    finally:
+        async for key in client.scan_iter(match="test:*"):
+            await client.delete(key)
+        await client.aclose()
+
+
+@pytest.fixture
+def limiter(redis: Redis) -> RateLimiter:
+    """A real RateLimiter on a fresh, test-only key prefix."""
+    return RateLimiter(redis, prefix=f"test:{uuid.uuid4().hex}")

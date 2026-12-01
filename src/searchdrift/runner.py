@@ -10,7 +10,7 @@ Two entry points, two transaction styles:
 
 One live trial = three short transactions, never one held across the network:
   T1  claim the trial + reserve a credit (vendor row locked)  → commit
-      HTTP call to the vendor                                  (NO transaction)
+      wait for a rate-limit token (Redis), then the HTTP call  (NO transaction)
   T2  record cassette + settle the credit + final status       → commit
   T3  score                                                    → commit
 A replay trial is T1+T2 in one transaction (no ledger, no network), then T3.
@@ -39,6 +39,7 @@ from searchdrift.ledger import (
     settlement_state,
 )
 from searchdrift.models import GoldSet, Question, Run, Trial, Vendor
+from searchdrift.ratelimit import RateLimiter
 from searchdrift.score_store import score_trial
 from searchdrift.vendors import get_adapter
 from searchdrift.vendors.types import VendorAdapter
@@ -194,12 +195,15 @@ async def execute_run(
     db: AsyncSession,
     run_id: uuid.UUID,
     clients: Mapping[str, VendorClient] | None = None,
+    limiter: RateLimiter | None = None,
 ) -> Counter[TrialStatus]:
     """Execute and score every pending trial of a run. Returns trial counts by status.
 
     `clients` (live mode only): one open VendorClient per vendor of the run.
     The caller owns their lifetime (see client.open_vendor_clients), so a
     long-lived worker can reuse warm connections across many runs.
+    `limiter` (live mode only): the shared Redis rate limiter. Every live call
+    waits for a token from its vendor's bucket first.
 
     Outcomes:
     - A failed TRIAL (timeout, replay miss, parse error) is recorded and the
@@ -210,7 +214,7 @@ async def execute_run(
 
     Raises:
         RunError: the run doesn't exist, isn't pending, or a live run is
-            missing a client for one of its vendors.
+            missing a client for one of its vendors or the rate limiter.
     """
     run = await db.get(Run, run_id)
     if run is None:
@@ -222,6 +226,12 @@ async def execute_run(
         if missing:
             # Checked before the run is claimed: nothing changes on failure.
             raise RunError(f"Live run needs a client for: {', '.join(missing)}")
+        if limiter is None:
+            raise RunError("Live run needs a rate limiter")
+        try:
+            await limiter.ping()
+        except Exception as exc:
+            raise RunError(f"Rate limiter unreachable: {exc}") from exc
 
     # Guarded update: pending → running only if nobody started it already.
     claimed = await db.execute(
@@ -246,7 +256,7 @@ async def execute_run(
     try:
         for item in work:
             client = clients[item.vendor_id] if live else None
-            await _run_trial(db, item, config, client)
+            await _run_trial(db, item, config, client, limiter)
     except _RunAborted as exc:
         await db.rollback()  # undo the claim of the trial that couldn't reserve
         await _fail_run(db, run_id, str(exc))
@@ -268,7 +278,11 @@ async def execute_run(
 
 
 async def _run_trial(
-    db: AsyncSession, item: Row, config: RunConfig, client: VendorClient | None
+    db: AsyncSession,
+    item: Row,
+    config: RunConfig,
+    client: VendorClient | None,
+    limiter: RateLimiter | None,
 ) -> None:
     """One trial: claim (+ reserve) → call → record (+ settle) → score.
 
@@ -294,10 +308,14 @@ async def _run_trial(
             await reserve_credit(db, item.vendor_id, item.id)
         except (BudgetExceededError, VendorDisabledError) as exc:
             raise _RunAborted(str(exc)) from exc
+        # reserve_credit just re-read the vendor row, so this is fresh too.
+        per_minute = (await db.get(Vendor, item.vendor_id)).rate_limit_per_min
         # T1 ends: the reservation is on the books BEFORE the call (a crash
         # during the call leaves it counted), and the vendor lock is released
         # so other runners can reserve while we wait on the network.
         await db.commit()
+        # Shared across all workers; may sleep (Firecrawl: 1 call / 7.5 s).
+        await limiter.acquire(item.vendor_id, per_minute)
 
     adapter = get_adapter(item.vendor_id)
     # Live: the HTTP call inside runs with no transaction open. The first DB

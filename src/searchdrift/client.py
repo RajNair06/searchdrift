@@ -122,7 +122,7 @@ async def open_vendor_clients(
 
     Usage:
         async with open_vendor_clients(config.vendors, get_settings()) as clients:
-            await execute_run(db, run_id, clients=clients)
+            await execute_run(db, run_id, clients=clients, limiter=limiter)
     """
     keys = {vendor_id: settings.api_key(vendor_id) for vendor_id in vendor_ids}
     async with AsyncExitStack() as stack:

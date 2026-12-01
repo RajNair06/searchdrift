@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -20,6 +20,7 @@ from searchdrift.cassette import hash_request, record_cassette
 from searchdrift.enums import ErrorKind, LedgerState, RunMode, RunStatus, TrialStatus
 from searchdrift.ledger import credits_used
 from searchdrift.models import GoldSet, LedgerEntry, Question, Run, Score, Trial, Vendor
+from searchdrift.report import ScoreComparison, compare_scores, failures, vendor_summary
 from searchdrift.runner import RunConfig, RunError, create_run, execute_run
 from searchdrift.score_store import score_run
 from searchdrift.vendors import get_adapter
@@ -44,7 +45,11 @@ def _body(vendor_id: str, mention: str) -> str:
 
 
 async def _vendors(
-    db: AsyncSession, *vendor_ids: str, enabled: bool = True, credits_left: int = 1000
+    db: AsyncSession,
+    *vendor_ids: str,
+    enabled: bool = True,
+    credits_left: int = 1000,
+    rate_limit_per_min: int = 60,
 ) -> None:
     """Set vendor rows for this test (rolled back after it).
 
@@ -54,9 +59,20 @@ async def _vendors(
     for vendor_id in vendor_ids:
         await db.execute(
             insert(Vendor)
-            .values(id=vendor_id, enabled=enabled, budget_calls=0, budget_period="monthly")
+            .values(
+                id=vendor_id,
+                enabled=enabled,
+                budget_calls=0,
+                budget_period="monthly",
+                rate_limit_per_min=rate_limit_per_min,
+            )
             .on_conflict_do_update(
-                index_elements=[Vendor.id], set_={"enabled": enabled, "budget_period": "monthly"}
+                index_elements=[Vendor.id],
+                set_={
+                    "enabled": enabled,
+                    "budget_period": "monthly",
+                    "rate_limit_per_min": rate_limit_per_min,
+                },
             )
         )
         vendor = await db.get(Vendor, vendor_id, populate_existing=True)
@@ -350,8 +366,6 @@ async def test_bug_fails_run_keeps_done_trials_skips_rest(db, monkeypatch):
     assert len(await _f1_by_trial(db, replay.id)) == 1  # one succeeded trial has no score
 
 
-
-
 # ---------------------------------------------------------------------------
 # execute_run (live) — a fake client, never the network
 # ---------------------------------------------------------------------------
@@ -379,6 +393,23 @@ class FakeClient:
         return item[0], item[1], 42
 
 
+class FakeLimiter:
+    """Stands in for RateLimiter: grants every token at once, records each
+    acquire and whether a DB transaction was open while "waiting"."""
+
+    def __init__(self, db, reachable=True):
+        self.db, self.reachable = db, reachable
+        self.calls, self.txn_open_during_acquire = [], []
+
+    async def ping(self):
+        if not self.reachable:
+            raise ConnectionError("Redis is down")
+
+    async def acquire(self, key, per_minute):
+        self.calls.append((key, per_minute))
+        self.txn_open_during_acquire.append(self.db.in_transaction())
+
+
 async def _live_run(db, gold_set, vendors) -> Run:
     return await create_run(
         db, gold_set.id, RunConfig(mode=RunMode.LIVE, vendors=vendors), code_version="test"
@@ -386,26 +417,30 @@ async def _live_run(db, gold_set, vendors) -> Run:
 
 
 async def _ledger(db, run_id) -> list[LedgerEntry]:
-    return (
-        await db.scalars(select(LedgerEntry).join(Trial).where(Trial.run_id == run_id))
-    ).all()
+    return (await db.scalars(select(LedgerEntry).join(Trial).where(Trial.run_id == run_id))).all()
 
 
 async def test_live_run_happy_path(db):
-    await _vendors(db, "tavily", "exa")
+    await _vendors(db, "tavily", rate_limit_per_min=60)
+    await _vendors(db, "exa", rate_limit_per_min=300)
     gold_set = await _gold_set(db, 77710)
     run = await _live_run(db, gold_set, ["tavily", "exa"])
     clients = {
         "tavily": FakeClient(db, (200, _body("tavily", BOTH_NAMES))),
         "exa": FakeClient(db, (200, _body("exa", BOTH_NAMES))),
     }
+    limiter = FakeLimiter(db)
 
-    counts = await execute_run(db, run.id, clients=clients)
+    counts = await execute_run(db, run.id, clients=clients, limiter=limiter)
 
     assert counts == {TrialStatus.SUCCEEDED: 4}
     # The core rule: no transaction open during any vendor call.
     assert clients["tavily"].txn_open_during_call == [False, False]
     assert clients["exa"].txn_open_during_call == [False, False]
+    # One token per live call, at the vendor's limit read from its DB row,
+    # and never with a transaction open while waiting for it.
+    assert sorted(limiter.calls) == [("exa", 300)] * 2 + [("tavily", 60)] * 2
+    assert limiter.txn_open_during_acquire == [False] * 4
     entries = await _ledger(db, run.id)
     assert len(entries) == 4
     assert {e.state for e in entries} == {LedgerState.SETTLED}
@@ -436,7 +471,9 @@ async def test_live_failure_settles_the_right_way(
     gold_set = await _gold_set(db, 77711)
     run = await _live_run(db, gold_set, ["tavily"])
 
-    counts = await execute_run(db, run.id, clients={"tavily": FakeClient(db, response)})
+    counts = await execute_run(
+        db, run.id, clients={"tavily": FakeClient(db, response)}, limiter=FakeLimiter(db)
+    )
 
     assert counts == {TrialStatus.FAILED: 2}  # failed trials don't fail the run
     trial = await _trial(db, run.id, "python-creator", "tavily")
@@ -455,7 +492,7 @@ async def test_budget_lowered_mid_run_aborts_the_run(db):
     await _vendors(db, "tavily", credits_left=1)  # someone lowers the budget
     client = FakeClient(db, (200, _body("tavily", BOTH_NAMES)))
 
-    counts = await execute_run(db, run.id, clients={"tavily": client})
+    counts = await execute_run(db, run.id, clients={"tavily": client}, limiter=FakeLimiter(db))
 
     assert counts == {TrialStatus.SUCCEEDED: 1, TrialStatus.SKIPPED: 1}
     assert client.calls == 1  # the second call was never made
@@ -488,7 +525,7 @@ async def test_kill_switch_mid_run_stops_the_next_call(db):
     # anyway, which would hide a stale read.)
     loaded_vendor = await db.get(Vendor, "tavily")  # noqa: F841 (kept alive on purpose)
 
-    counts = await execute_run(db, run.id, clients={"tavily": client})
+    counts = await execute_run(db, run.id, clients={"tavily": client}, limiter=FakeLimiter(db))
 
     assert counts == {TrialStatus.SUCCEEDED: 1, TrialStatus.SKIPPED: 1}
     assert client.calls == 1
@@ -510,6 +547,120 @@ async def test_live_run_without_client_changes_nothing(db):
     run = await _live_run(db, gold_set, ["tavily"])
 
     with pytest.raises(RunError, match="needs a client for: tavily"):
-        await execute_run(db, run.id, clients={})
+        await execute_run(db, run.id, clients={}, limiter=FakeLimiter(db))
     await db.refresh(run)
     assert run.status == RunStatus.PENDING
+
+
+@pytest.mark.parametrize(
+    ("limiter", "message"),
+    [(None, "needs a rate limiter"), ("down", "Rate limiter unreachable")],
+    ids=["no-limiter", "redis-down"],
+)
+async def test_live_run_without_working_limiter_changes_nothing(db, limiter, message):
+    """Checked before the run is claimed: no credit reserved, no call made."""
+    await _vendors(db, "tavily")
+    gold_set = await _gold_set(db, 77716)
+    run = await _live_run(db, gold_set, ["tavily"])
+    client = FakeClient(db, (200, _body("tavily", BOTH_NAMES)))
+    if limiter == "down":
+        limiter = FakeLimiter(db, reachable=False)
+
+    with pytest.raises(RunError, match=message):
+        await execute_run(db, run.id, clients={"tavily": client}, limiter=limiter)
+    await db.refresh(run)
+    assert run.status == RunStatus.PENDING
+    assert client.calls == 0
+    assert await _ledger(db, run.id) == []
+
+
+async def test_rate_limit_is_read_from_the_vendor_row_per_call(db):
+    """Like enabled/budget: the DB owns the limit; a change mid-run applies
+    to the next call (no restart, no cached value)."""
+    await _vendors(db, "tavily")
+    gold_set = await _gold_set(db, 77717)
+    run = await _live_run(db, gold_set, ["tavily"])
+
+    async def lower_limit():
+        await db.execute(
+            update(Vendor)
+            .where(Vendor.id == "tavily")
+            .values(rate_limit_per_min=5)
+            .execution_options(synchronize_session=False)  # as if from another connection
+        )
+
+    client = FakeClient(db, (200, _body("tavily", BOTH_NAMES)), on_send=lower_limit)
+    limiter = FakeLimiter(db)
+    loaded_vendor = await db.get(Vendor, "tavily")  # noqa: F841 (kept alive: stale-read trap)
+
+    await execute_run(db, run.id, clients={"tavily": client}, limiter=limiter)
+
+    assert limiter.calls == [("tavily", 60), ("tavily", 5)]
+
+
+# ---------------------------------------------------------------------------
+# Report + replay comparison (the week 2 deliverable's proof)
+# ---------------------------------------------------------------------------
+
+
+async def _live_then_replay(db, version) -> tuple[Run, Run]:
+    """A live run (Tavily 2 ok, one relevant; Exa 1 ok + one 500), then its replay."""
+    await _vendors(db, "tavily", "exa")
+    gold_set = await _gold_set(db, version)
+    live = await _live_run(db, gold_set, ["tavily", "exa"])
+    # Call order: questions by key (linux-creator, python-creator), vendors inside.
+    clients = {
+        "tavily": FakeClient(
+            db, (200, _body("tavily", BOTH_NAMES)), (200, _body("tavily", "nothing"))
+        ),
+        "exa": FakeClient(db, (200, _body("exa", BOTH_NAMES)), (500, '{"error": "boom"}')),
+    }
+    await execute_run(db, live.id, clients=clients, limiter=FakeLimiter(db))
+    replay = await _replay_of(db, gold_set, live, ["tavily", "exa"])
+    await execute_run(db, replay.id)  # replay: no clients, no limiter, no network
+    return live, replay
+
+
+async def test_vendor_summary_and_failures(db):
+    live, _ = await _live_then_replay(db, 77718)
+
+    rows = {(r.vendor_id, r.scoring_unit): r for r in await vendor_summary(db, live.id)}
+    # One row per (vendor, unit) + one ROLLUP total per vendor (unit None).
+    assert set(rows) == {
+        ("exa", "entities"),
+        ("exa", None),
+        ("tavily", "entities"),
+        ("tavily", None),
+    }
+    tavily = rows[("tavily", None)]
+    assert (tavily.trials, tavily.succeeded, tavily.failed, tavily.skipped) == (2, 2, 0, 0)
+    assert tavily.f1 == pytest.approx(0.5)  # mean of 1.0 (relevant) and 0.0
+    assert tavily.p50_latency_ms == 42
+    exa = rows[("exa", None)]
+    assert (exa.trials, exa.succeeded, exa.failed) == (2, 1, 1)
+    assert exa.f1 == pytest.approx(1.0)  # the failed trial has no score: not a 0
+    [failure] = await failures(db, live.id)
+    assert (failure.vendor_id, failure.error_kind, failure.count) == ("exa", "http_error", 1)
+
+
+async def test_replay_gives_identical_scores(db):
+    live, replay = await _live_then_replay(db, 77719)
+
+    result = await compare_scores(db, live.id, replay.id)
+
+    # 3 scored trials; the Exa 500 failed in both runs, so nothing to compare.
+    assert result == ScoreComparison(identical=3, different=[], only_in_a=0, only_in_b=0)
+
+
+async def test_compare_scores_catches_a_difference(db):
+    """The check must be able to fail: change one replay score, delete another."""
+    live, replay = await _live_then_replay(db, 77720)
+    changed = await _trial(db, replay.id, "linux-creator", "tavily")
+    removed = await _trial(db, replay.id, "linux-creator", "exa")
+    await db.execute(update(Score).where(Score.trial_id == changed.id).values(f1=0.9))
+    await db.execute(delete(Score).where(Score.trial_id == removed.id))
+
+    result = await compare_scores(db, live.id, replay.id)
+
+    assert result.different == [("linux-creator", "tavily", 1)]
+    assert (result.identical, result.only_in_a, result.only_in_b) == (1, 1, 0)
