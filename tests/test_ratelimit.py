@@ -25,13 +25,14 @@ def test_bucket_shape(per_minute, capacity, per_ms):
 
 async def test_full_bucket_then_empty(limiter):
     """A new key is a full bucket: `capacity` calls pass, the next one must wait."""
-    capacity, per_ms = bucket_shape(600)  # 60 tokens, 1 token per 100 ms
+    # Slow refill (1 token/s) so draining 6 tokens can't race a refill.
+    capacity, per_ms = bucket_shape(60)  # 6 tokens, 1 token per 1000 ms
 
-    results = [await limiter.try_acquire("v", 600) for _ in range(capacity)]
-    wait_ms = await limiter.try_acquire("v", 600)
+    results = [await limiter.try_acquire("v", 60) for _ in range(capacity)]
+    wait_ms = await limiter.try_acquire("v", 60)
 
     assert results == [0] * capacity
-    assert 0 < wait_ms <= 1 / per_ms  # at most one refill interval (100 ms)
+    assert 0 < wait_ms <= 1 / per_ms  # at most one refill interval (1 s)
 
 
 async def _drain(limiter, key: str, per_minute: int) -> int:

@@ -74,12 +74,36 @@ class TestSerperAdapter:
 
         assert results == []
 
-    def test_parse_response_missing_fields(self):
-        """parse_response raises KeyError if response is malformed."""
-        response = {"organic": [{"link": "https://example.com"}]}  # missing title, snippet
+    def test_parse_response_missing_link(self):
+        """A result without a URL is malformed: parse_response raises KeyError."""
+        response = {"organic": [{"title": "T", "snippet": "S"}]}
 
         with pytest.raises(KeyError):
             self.adapter.parse_response(response)
+
+    def test_parse_response_result_without_snippet(self):
+        """Real shape (live run 2026-12-01): a YouTube Short has no snippet.
+        It gets empty text; the other results are kept."""
+        response = {
+            "organic": [
+                {
+                    "title": "Ottawa",
+                    "link": "https://a.example",
+                    "snippet": "Ottawa is the capital",
+                },
+                {
+                    "title": "Capital of Canada #shorts",
+                    "link": "https://www.youtube.com/shorts/asn4ihx-CEc",
+                    "displayedLink": "www.youtube.com",
+                    "position": 2,
+                },
+            ]
+        }
+
+        results = self.adapter.parse_response(response)
+
+        assert [r.text for r in results] == ["Ottawa is the capital", ""]
+        assert results[1].title == "Capital of Canada #shorts"
 
     def test_add_auth_headers(self):
         """add_auth_headers adds X-API-KEY header in Serper's format."""

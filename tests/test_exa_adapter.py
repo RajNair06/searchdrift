@@ -6,8 +6,6 @@ These tests use fixture data (no network calls). They verify that:
 3. Edge cases like empty results are handled
 """
 
-import pytest
-
 from searchdrift.vendors.exa import ExaAdapter
 
 
@@ -87,21 +85,6 @@ class TestExaAdapter:
         results = self.adapter.parse_response(response)
 
         assert results[0].text == ""
-
-    def test_parse_response_missing_highlights(self):
-        """parse_response raises KeyError if highlights are missing.
-
-        This happens when "contents": {"highlights": true} was not in the
-        request: an adapter bug, so it must fail loudly.
-        """
-        response = {
-            "results": [
-                {"url": "https://example.com", "title": "Example"},
-            ]
-        }
-
-        with pytest.raises(KeyError):
-            self.adapter.parse_response(response)
 
     def test_add_auth_headers(self):
         """add_auth_headers adds x-api-key header in Exa's format."""

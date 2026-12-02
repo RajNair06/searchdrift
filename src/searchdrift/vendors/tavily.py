@@ -75,6 +75,12 @@ class TavilyAdapter:
 
         We extract url, title, and content (→ text), adding a 1-based rank.
 
+        Field rule (same in all four adapters, 2026-12-01): the URL is
+        required (KeyError if missing: a result we can't identify is
+        malformed). Title and text are optional: missing or null becomes ""
+        and the result is scored on what it has. One odd result must not fail
+        the whole trial; that hid 14 Serper trials and skewed its average.
+
         Args:
             response: Tavily's JSON response as a dict
 
@@ -82,7 +88,7 @@ class TavilyAdapter:
             List of SearchResult
 
         Raises:
-            KeyError: if response is missing expected fields
+            KeyError: if the response has no "results", or a result has no "url"
         """
         results = []
         for i, item in enumerate(response["results"], start=1):
@@ -90,8 +96,8 @@ class TavilyAdapter:
                 SearchResult(
                     rank=i,
                     url=item["url"],
-                    title=item["title"],
-                    text=item["content"],
+                    title=item.get("title") or "",
+                    text=item.get("content") or "",
                 )
             )
         return results

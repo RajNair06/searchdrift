@@ -6,8 +6,6 @@ These tests use fixture data (no network calls). They verify that:
 3. Edge cases like empty results are handled
 """
 
-import pytest
-
 from searchdrift.vendors.tavily import TavilyAdapter
 
 
@@ -70,13 +68,6 @@ class TestTavilyAdapter:
         results = self.adapter.parse_response(response)
 
         assert results == []
-
-    def test_parse_response_missing_fields(self):
-        """parse_response raises KeyError if response is malformed."""
-        response = {"results": [{"url": "https://example.com"}]}  # missing title, content
-
-        with pytest.raises(KeyError):
-            self.adapter.parse_response(response)
 
     def test_add_auth_headers(self):
         """add_auth_headers adds Bearer token in Tavily's format."""

@@ -3,10 +3,13 @@
 Usage:
     uv run python scripts/run_live.py                         # all enabled vendors
     uv run python scripts/run_live.py --vendors tavily exa    # only these
-    uv run python scripts/run_live.py --replay <RUN_ID>       # no new calls: report on
-                                                              # an existing live run + replay it
+
+Replaying or re-reporting an existing run (no credits): scripts/replay.py.
 
 What it does:
+    0. Copies your vendor settings from .env (<VENDOR>_RATE_LIMIT_PER_MIN,
+       <VENDOR>_BUDGET_CALLS, <VENDOR>_BUDGET_PERIOD, or the defaults in
+       config.py) into the vendor rows.
     1. Prints a cost estimate per vendor (calls, credits, budget left, time)
        and waits for you to type "yes". Nothing is spent before that.
     2. Creates the live run and executes it through the normal runner: credit
@@ -33,10 +36,17 @@ from searchdrift.client import open_vendor_clients
 from searchdrift.config import get_settings
 from searchdrift.enums import GoldSetStatus, RunMode
 from searchdrift.ledger import credits_used
-from searchdrift.models import GoldSet, Question, Run, Vendor
+from searchdrift.models import GoldSet, Question, Vendor
 from searchdrift.ratelimit import RateLimiter, bucket_shape
-from searchdrift.report import compare_scores, failures, vendor_summary
-from searchdrift.runner import RunConfig, create_run, execute_run, trial_counts
+from searchdrift.report import compare_scores, comparison_text, report_text
+from searchdrift.runner import (
+    RunConfig,
+    apply_vendor_settings,
+    create_run,
+    execute_run,
+    replay_run,
+    trial_counts,
+)
 
 # What one call costs in the vendor's own units (checked 2026-11-27, Vendor.md).
 VENDOR_COST = {
@@ -85,102 +95,63 @@ async def show_progress(sessionmaker, run_id: uuid.UUID, total: int) -> None:
         print(f"  [{time.monotonic() - start:5.0f}s] {done}/{total} trials done {dict(counts)}")
 
 
-async def print_report(db, run_id: uuid.UUID) -> None:
-    print(f"\nReport for run {run_id}")
-    print(
-        f"{'vendor':<10} {'unit':<9} {'trials':>6} {'ok':>4} {'fail':>4} {'skip':>4} "
-        f"{'P':>6} {'R':>6} {'F1':>6} {'p50 ms':>7}"
-    )
-    fmt = lambda x: "  -" if x is None else f"{x:.3f}"  # noqa: E731
-    for r in await vendor_summary(db, run_id):
-        unit = r.scoring_unit or "ALL"
-        latency = "-" if r.p50_latency_ms is None else f"{r.p50_latency_ms:.0f}"
-        print(
-            f"{r.vendor_id:<10} {unit:<9} {r.trials:>6} {r.succeeded:>4} {r.failed:>4} "
-            f"{r.skipped:>4} {fmt(r.precision):>6} {fmt(r.recall):>6} {fmt(r.f1):>6} {latency:>7}"
-        )
-    for f in await failures(db, run_id):
-        print(f"  FAILED {f.vendor_id}: {f.count} × {f.error_kind} (e.g. {f.example})")
-    print("Means are over scored trials; URL questions cap precision at 1/k (Score.md §10).")
-
-
 async def main(args: argparse.Namespace) -> None:
     settings = get_settings()
     async with lifespan(app):
         sessionmaker = app.state.sessionmaker
         async with sessionmaker() as db:
-            if args.replay:
-                live = await db.get(Run, args.replay)
-                if live is None:
-                    raise SystemExit(f"Run {args.replay} not found")
-                config = RunConfig.model_validate(live.config)
-            else:
-                gold_set = await db.scalar(
-                    select(GoldSet)
-                    .where(GoldSet.status == GoldSetStatus.FROZEN)
-                    .order_by(GoldSet.version.desc())
-                    .limit(1)
-                )
-                if gold_set is None:
-                    raise SystemExit("No frozen gold set (scripts/load_gold_set.py --freeze)")
-                vendors = args.vendors or list(
-                    await db.scalars(select(Vendor.id).where(Vendor.enabled).order_by(Vendor.id))
-                )
-                config = RunConfig(
-                    mode=RunMode.LIVE, vendors=vendors, k=args.k, repeats=args.repeats
-                )
-                await estimate(db, gold_set, config)
-                await db.rollback()  # end the read transaction before waiting for input
-                # input() blocks; in a thread, the event loop stays free.
-                answer = await asyncio.to_thread(input, '\nType "yes" to spend these credits: ')
-                if answer.strip() != "yes":
-                    print("Nothing spent.")
-                    return
-
-                live = await create_run(db, gold_set.id, config)  # budget pre-check
-                await db.commit()
-                total = sum((await trial_counts(db, live.id)).values())
-                print(f"Live run {live.id} ({live.code_version}): {total} trials")
-
-                redis = Redis.from_url(settings.redis_url)
-                progress = asyncio.create_task(show_progress(sessionmaker, live.id, total))
-                try:
-                    async with open_vendor_clients(config.vendors, settings) as clients:
-                        counts = await execute_run(
-                            db, live.id, clients=clients, limiter=RateLimiter(redis)
-                        )
-                finally:
-                    progress.cancel()
-                    await redis.aclose()
-                print(f"Live run finished: {dict(counts)}")
-
-            await print_report(db, live.id)
-
-            # Replay: same gold set, vendors, k, repeats; cassettes only.
-            replay = await create_run(
-                db,
-                live.gold_set_id,
-                RunConfig(
-                    mode=RunMode.REPLAY,
-                    replay_from_run_id=live.id,
-                    vendors=config.vendors,
-                    k=config.k,
-                    repeats=config.repeats,
-                ),
+            gold_set = await db.scalar(
+                select(GoldSet)
+                .where(GoldSet.status == GoldSetStatus.FROZEN)
+                .order_by(GoldSet.version.desc())
+                .limit(1)
             )
+            if gold_set is None:
+                raise SystemExit("No frozen gold set (scripts/load_gold_set.py --freeze)")
+            vendors = args.vendors or list(
+                await db.scalars(select(Vendor.id).where(Vendor.enabled).order_by(Vendor.id))
+            )
+            config = RunConfig(mode=RunMode.LIVE, vendors=vendors, k=args.k, repeats=args.repeats)
+            # .env → vendor rows, so the estimate and the run use your limits + budgets.
+            await apply_vendor_settings(db, settings)
             await db.commit()
-            await execute_run(db, replay.id)
+            await estimate(db, gold_set, config)
+            # Keep the plain id: rollback() expires every loaded object, and
+            # reading gold_set.id afterwards would trigger a lazy load, which
+            # async SQLAlchemy can't do implicitly (MissingGreenlet).
+            gold_set_id = gold_set.id
+            await db.rollback()  # end the read transaction before waiting for input
+            # input() blocks; in a thread, the event loop stays free.
+            answer = await asyncio.to_thread(input, '\nType "yes" to spend these credits: ')
+            if answer.strip() != "yes":
+                print("Nothing spent.")
+                return
+
+            live = await create_run(db, gold_set_id, config)  # budget pre-check
+            await db.commit()
+            total = sum((await trial_counts(db, live.id)).values())
+            print(f"Live run {live.id} ({live.code_version}): {total} trials")
+
+            redis = Redis.from_url(settings.redis_url)
+            progress = asyncio.create_task(show_progress(sessionmaker, live.id, total))
+            try:
+                async with open_vendor_clients(config.vendors, settings) as clients:
+                    counts = await execute_run(
+                        db, live.id, clients=clients, limiter=RateLimiter(redis)
+                    )
+            finally:
+                progress.cancel()
+                await redis.aclose()
+            print(f"Live run finished: {dict(counts)}")
+
+            print("\n" + await report_text(db, live.id))
+            # Replay it right away: proves the recordings reproduce the scores.
+            replay = await replay_run(db, live.id)
             result = await compare_scores(db, live.id, replay.id)
-            print(f"\nReplay run {replay.id}: {result.identical} scores identical")
+            print(f"\nReplay run {replay.id}: " + comparison_text(result, "live", "replay"))
             if result.different or result.only_in_a or result.only_in_b:
-                print(
-                    f"  MISMATCH: {len(result.different)} different, "
-                    f"{result.only_in_a} only in live, {result.only_in_b} only in replay"
-                )
-                for key, vendor_id, repeat in result.different[:20]:
-                    print(f"    {key} / {vendor_id} / repeat {repeat}")
                 raise SystemExit(1)
-            print("  Replay reproduces the live run exactly. ✅")
+            print("Replay reproduces the live run exactly. ✅")
 
 
 if __name__ == "__main__":
@@ -188,5 +159,4 @@ if __name__ == "__main__":
     parser.add_argument("--vendors", nargs="+", help="default: every enabled vendor")
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--k", type=int, default=5)
-    parser.add_argument("--replay", type=uuid.UUID, metavar="RUN_ID")
     asyncio.run(main(parser.parse_args()))

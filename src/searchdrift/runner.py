@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift.cassette import ExecuteResult, execute_trial
 from searchdrift.client import VendorClient
+from searchdrift.config import Settings
 from searchdrift.enums import ErrorKind, GoldSetStatus, RunMode, RunStatus, TrialStatus
 from searchdrift.ledger import (
     BudgetExceededError,
@@ -47,6 +48,26 @@ from searchdrift.vendors.types import VendorAdapter
 # Exceptions a parser raises on a response shape it doesn't understand
 # (a missing key, a null where a list was expected, invalid JSON).
 PARSE_ERRORS = (KeyError, TypeError, ValueError, AttributeError)
+
+
+async def apply_vendor_settings(db: AsyncSession, settings: Settings) -> dict[str, dict]:
+    """Copy each vendor's operator settings (.env) into its vendor row:
+    rate limit, budget cap and budget period.
+
+    .env is where the OPERATOR sets these (they depend on their plan); the
+    vendor row is the copy every worker reads before each call, so all
+    workers share one value, read under the same lock as the ledger count.
+    Call this before a live run; the caller commits. A vendor with no
+    settings keeps the values already in its row. Returns what was applied.
+    """
+    applied = {}
+    for vendor in await db.scalars(select(Vendor)):
+        values = settings.vendor_settings(vendor.id)
+        if values is not None:
+            for column, value in values.items():
+                setattr(vendor, column, value)
+            applied[vendor.id] = values
+    return applied
 
 
 class RunError(Exception):
@@ -394,3 +415,41 @@ async def trial_counts(db: AsyncSession, run_id: uuid.UUID) -> Counter[TrialStat
         select(Trial.status, func.count()).where(Trial.run_id == run_id).group_by(Trial.status)
     )
     return Counter(dict(rows.all()))
+
+
+# ---------------------------------------------------------------------------
+# replay_run
+# ---------------------------------------------------------------------------
+
+
+async def replay_run(db: AsyncSession, source_run_id: uuid.UUID) -> Run:
+    """Create AND execute a replay of a run; return the new (finished) run.
+
+    The replay copies the source's gold set, vendors, k and repeats, so its
+    trials pair 1:1 with the source's (report.compare_scores relies on that).
+    The source may itself be a replay: its trials point at the same
+    cassettes, so replaying it serves the same recorded responses.
+    Zero network, zero credits. Commits (execute_run commits per trial).
+
+    Use it to: prove replay is exact, or re-grade a run after a parser or
+    scorer fix (the source's scores are never edited; Score.md).
+    """
+    source = await db.get(Run, source_run_id)
+    if source is None:
+        raise RunError(f"Run {source_run_id} not found")
+    config = RunConfig.model_validate(source.config)
+    replay = await create_run(
+        db,
+        source.gold_set_id,
+        RunConfig(
+            mode=RunMode.REPLAY,
+            replay_from_run_id=source.id,
+            vendors=config.vendors,
+            k=config.k,
+            repeats=config.repeats,
+        ),
+    )
+    await db.commit()  # the run exists before execution starts (like the scripts)
+    await execute_run(db, replay.id)
+    await db.refresh(replay)  # status/finished_at were set by execute_run
+    return replay

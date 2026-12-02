@@ -148,3 +148,46 @@ async def compare_scores(db: AsyncSession, run_a: uuid.UUID, run_b: uuid.UUID) -
         else:
             different.append((key, vendor_id, repeat))
     return ScoreComparison(identical, different, only_a, only_b)
+
+
+# ---------------------------------------------------------------------------
+# Text output for scripts
+# ---------------------------------------------------------------------------
+
+
+def _num(x: float | None) -> str:
+    return "-" if x is None else f"{x:.3f}"
+
+
+async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
+    """The per-vendor table + failure lines of a run, as printable text."""
+    lines = [
+        f"Report for run {run_id}",
+        f"{'vendor':<10} {'unit':<9} {'trials':>6} {'ok':>4} {'fail':>4} {'skip':>4} "
+        f"{'P':>6} {'R':>6} {'F1':>6} {'p50 ms':>7}",
+    ]
+    for r in await vendor_summary(db, run_id):
+        latency = "-" if r.p50_latency_ms is None else f"{r.p50_latency_ms:.0f}"
+        lines.append(
+            f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} {r.trials:>6} {r.succeeded:>4} "
+            f"{r.failed:>4} {r.skipped:>4} {_num(r.precision):>6} {_num(r.recall):>6} "
+            f"{_num(r.f1):>6} {latency:>7}"
+        )
+    for f in await failures(db, run_id):
+        lines.append(f"  FAILED {f.vendor_id}: {f.count} × {f.error_kind} (e.g. {f.example})")
+    lines.append("Means are over scored trials; URL questions cap precision at 1/k (Score.md §10).")
+    return "\n".join(lines)
+
+
+def comparison_text(result: ScoreComparison, a_name: str, b_name: str) -> str:
+    """One line if identical; else counts + the first 20 differing trials."""
+    lines = [f"{result.identical} scores identical"]
+    if result.different or result.only_in_a or result.only_in_b:
+        lines.append(
+            f"MISMATCH: {len(result.different)} different, "
+            f"{result.only_in_a} only in {a_name}, {result.only_in_b} only in {b_name}"
+        )
+        lines += [
+            f"  {key} / {vendor} / repeat {rep}" for key, vendor, rep in result.different[:20]
+        ]
+    return "\n".join(lines)

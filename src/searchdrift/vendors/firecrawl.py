@@ -70,7 +70,13 @@ class FirecrawlAdapter:
         adding a 1-based rank from the list order.
 
         A result can come without a description; it then gets empty text
-        (it scores as not relevant for entity questions).
+        and is scored on its title.
+
+        Field rule (same in all four adapters, 2026-12-01): the URL is
+        required (KeyError if missing: a result we can't identify is
+        malformed). Title and text are optional: missing or null becomes ""
+        and the result is scored on what it has. One odd result must not fail
+        the whole trial; that hid 14 Serper trials and skewed its average.
 
         Args:
             response: Firecrawl's JSON response as a dict
@@ -79,7 +85,7 @@ class FirecrawlAdapter:
             List of SearchResult
 
         Raises:
-            KeyError: if response is missing "data" or "web"
+            KeyError: if the response has no "data"/"web", or a result has no "url"
         """
         results = []
         for i, item in enumerate(response["data"]["web"], start=1):

@@ -17,11 +17,26 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import searchdrift.runner as runner_module
 from searchdrift.cassette import hash_request, record_cassette
-from searchdrift.enums import ErrorKind, LedgerState, RunMode, RunStatus, TrialStatus
+from searchdrift.config import Settings
+from searchdrift.enums import BudgetPeriod, ErrorKind, LedgerState, RunMode, RunStatus, TrialStatus
 from searchdrift.ledger import credits_used
 from searchdrift.models import GoldSet, LedgerEntry, Question, Run, Score, Trial, Vendor
-from searchdrift.report import ScoreComparison, compare_scores, failures, vendor_summary
-from searchdrift.runner import RunConfig, RunError, create_run, execute_run
+from searchdrift.report import (
+    ScoreComparison,
+    compare_scores,
+    comparison_text,
+    failures,
+    report_text,
+    vendor_summary,
+)
+from searchdrift.runner import (
+    RunConfig,
+    RunError,
+    apply_vendor_settings,
+    create_run,
+    execute_run,
+    replay_run,
+)
 from searchdrift.score_store import score_run
 from searchdrift.vendors import get_adapter
 
@@ -285,11 +300,14 @@ async def test_replay_miss_fails_one_trial_not_the_run(db):
 
 
 async def test_unparseable_response_is_a_parse_error(db):
-    """The week-1 Exa shape (`text`, no `highlights`): one failed trial, not a crashed run."""
+    """A parser exception (here: a result without a URL) is one failed trial,
+    not a crashed run. (The week-1 Exa shape, `text` instead of `highlights`,
+    no longer raises since the field rule of 2026-12-01: it parses with empty
+    text. See the adapters' docstrings for that trade-off.)"""
     await _vendors(db, "exa")
     gold_set = await _gold_set(db, 77705)
     old_shape = json.dumps(
-        {"results": [{"url": "https://a.example", "title": "A", "text": "Guido"}]}
+        {"results": [{"title": "A", "highlights": ["Guido"]}]}  # no "url"
     )
     source = await _source_run(
         db, gold_set, ["exa"], override={("python-creator", "exa", 1): (200, old_shape)}
@@ -301,7 +319,7 @@ async def test_unparseable_response_is_a_parse_error(db):
     assert counts == {TrialStatus.SUCCEEDED: 1, TrialStatus.FAILED: 1}
     trial = await _trial(db, replay.id, "python-creator", "exa")
     assert trial.error_kind == ErrorKind.PARSE_ERROR
-    assert "highlights" in trial.error
+    assert trial.error == "KeyError: 'url'"
     assert trial.cassette_id is not None  # the evidence is kept
 
 
@@ -598,6 +616,52 @@ async def test_rate_limit_is_read_from_the_vendor_row_per_call(db):
     assert limiter.calls == [("tavily", 60), ("tavily", 5)]
 
 
+async def test_apply_vendor_settings_copies_env_values_into_vendor_rows(db):
+    await _vendors(db, "tavily", "exa", rate_limit_per_min=1)
+    await db.execute(
+        insert(Vendor)
+        .values(id="mockvendor", budget_calls=0, budget_period="total", rate_limit_per_min=7)
+        .on_conflict_do_nothing()
+    )
+    settings = Settings(
+        _env_file=None,
+        tavily_rate_limit_per_min=90,
+        tavily_budget_calls=123,
+        tavily_budget_period="total",
+    )
+
+    applied = await apply_vendor_settings(db, settings)
+    await db.flush()
+
+    assert applied["tavily"] == {
+        "rate_limit_per_min": 90,  # from the environment
+        "budget_calls": 123,
+        "budget_period": BudgetPeriod.TOTAL,
+    }
+    assert applied["exa"]["rate_limit_per_min"] == 300  # the defaults
+    assert applied["exa"]["budget_calls"] == 1200
+    assert "mockvendor" not in applied
+    rows = {
+        v.id: (v.rate_limit_per_min, v.budget_calls, v.budget_period)
+        for v in await db.scalars(select(Vendor).execution_options(populate_existing=True))
+    }
+    assert rows["tavily"] == (90, 123, "total")
+    assert rows["exa"] == (300, 1200, "monthly")
+    assert rows["mockvendor"] == (7, 0, "total")  # no settings: row keeps its values
+
+
+async def test_budget_from_env_is_enforced(db):
+    """A budget set in .env reaches the ledger: a run that needs more is refused."""
+    await _vendors(db, "tavily")
+    gold_set = await _gold_set(db, 77718)  # 2 questions → needs 2 calls
+    used = await credits_used(db, await db.get(Vendor, "tavily"))
+    await apply_vendor_settings(db, Settings(_env_file=None, tavily_budget_calls=used + 1))
+    await db.flush()
+
+    with pytest.raises(RunError, match="needs 2 calls but has 1 left"):
+        await _live_run(db, gold_set, ["tavily"])
+
+
 # ---------------------------------------------------------------------------
 # Report + replay comparison (the week 2 deliverable's proof)
 # ---------------------------------------------------------------------------
@@ -664,3 +728,37 @@ async def test_compare_scores_catches_a_difference(db):
 
     assert result.different == [("linux-creator", "tavily", 1)]
     assert (result.identical, result.only_in_a, result.only_in_b) == (1, 1, 0)
+
+
+async def test_replay_run_of_a_replay_serves_the_same_recordings(db):
+    """replay_run copies the config; a replay's trials point at the same
+    cassettes, so replaying a replay reproduces the original scores too."""
+    live, first = await _live_then_replay(db, 77721)
+
+    second = await replay_run(db, first.id)
+
+    assert second.status == RunStatus.COMPLETED
+    assert RunConfig.model_validate(second.config).replay_from_run_id == first.id
+    for a, b in [(live, second), (first, second)]:
+        assert await compare_scores(db, a.id, b.id) == ScoreComparison(3, [], 0, 0)
+
+
+async def test_replay_run_unknown_run(db):
+    with pytest.raises(RunError, match="not found"):
+        await replay_run(db, uuid.uuid4())
+
+
+async def test_report_and_comparison_text(db):
+    live, replay = await _live_then_replay(db, 77722)
+
+    text = await report_text(db, live.id)
+    same = comparison_text(await compare_scores(db, live.id, replay.id), "live", "replay")
+    diff = comparison_text(ScoreComparison(1, [("q", "exa", 1)], 2, 0), "live", "replay")
+
+    assert "tavily     ALL" in text and "FAILED exa: 1 × http_error" in text
+    assert same == "3 scores identical"
+    assert diff.splitlines() == [
+        "1 scores identical",
+        "MISMATCH: 1 different, 2 only in live, 0 only in replay",
+        "  q / exa / repeat 1",
+    ]

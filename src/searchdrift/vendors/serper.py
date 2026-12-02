@@ -76,6 +76,16 @@ class SerperAdapter:
 
         We extract link (→ url), title, and snippet (→ text), adding a rank.
 
+        Some results come without a snippet (videos, Facebook, Reddit,
+        LinkedIn: Google shows none for them). Found in the first v1 live run
+        (2026-12-01): one such result failed the whole trial, 14 of 100.
+
+        Field rule (same in all four adapters, 2026-12-01): the URL (`link`) is
+        required (KeyError if missing: a result we can't identify is
+        malformed). Title and text are optional: missing or null becomes ""
+        and the result is scored on what it has. One odd result must not fail
+        the whole trial; that hid 14 Serper trials and skewed its average.
+
         Args:
             response: Serper's JSON response as a dict
 
@@ -83,7 +93,7 @@ class SerperAdapter:
             List of SearchResult
 
         Raises:
-            KeyError: if response is missing expected fields
+            KeyError: if the response has no "organic", or a result has no "link"
         """
         results = []
         for i, item in enumerate(response["organic"], start=1):
@@ -91,8 +101,8 @@ class SerperAdapter:
                 SearchResult(
                     rank=i,
                     url=item["link"],
-                    title=item["title"],
-                    text=item["snippet"],
+                    title=item.get("title") or "",
+                    text=item.get("snippet") or "",
                 )
             )
         return results

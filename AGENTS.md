@@ -187,7 +187,11 @@ See `PROGRESS.md` (local, gitignored) for the current position and session log.
   token-bucket limiter (`ratelimit.py`, Lua, per-vendor `rate_limit_per_min`
   in the DB, waited on after T1 commits). Chunk 10 built (`report.py`,
   `scripts/run_live.py`: estimate → "yes" → live → report → replay → exact
-  compare); the paid live run itself is still to do. Chunk list in `PROGRESS.md`.
+  compare) done: first live run on v1 (4 vendors × 100), replay identical;
+  Serper parser fixed for results without `snippet` and re-graded by replay.
+  Week 2 build complete. Rate limits and budgets now set per operator via `.env`
+  (`<VENDOR>_RATE_LIMIT_PER_MIN`, `_BUDGET_CALLS`, `_BUDGET_PERIOD`; copied into
+  vendor rows by `apply_vendor_settings()` before a live run). Next: week 3 (control plane + workers, Postgres queue). Chunk list in `PROGRESS.md`.
 
 ## Docs layout
 

@@ -229,6 +229,41 @@ plain field edits, reversible, with no side effects.
 
 ## Change log
 
+- **2026-12-01 — One field rule for all four adapters.** URL required
+  (KeyError → the trial's `parse_error`); title and text optional: missing or
+  null becomes "" and the result is scored on what it has. Before, each
+  adapter's strictness came from its docs: Tavily/Exa/Serper required title
+  and text, Firecrawl didn't. In run 7142f320, Serper (15 results) and
+  Firecrawl (15) had results without text; Exa had 13 with `"title": ""`.
+  Trade-off accepted: a vendor or request change that drops a text field now
+  shows as lower scores, not parse errors (e.g. Exa without `highlights`).
+  Re-graded by replay 525b4abc: identical to c4ee4d37 (400/400).
+
+- **2026-12-01 — Serper: a result without `snippet` gets empty text.** Serper
+  omits `snippet` on video/social results (YouTube Shorts, Facebook, Reddit,
+  LinkedIn). The adapter required it, so one such result failed the whole
+  trial: 14 of 100 trials in the first v1 live run (7142f320). Now
+  `item.get("snippet", "")`, like Firecrawl's missing description; the title
+  is still scored. Old cassettes parse the same or better (no response that
+  parsed before parses differently). Re-graded by replay run c4ee4d37.
+
+- **2026-12-02 — `rate_limit_per_min` is set from `.env` (user decision).**
+  SearchDrift is an open tool: each operator has their own plan and limits,
+  so a value hard-coded in a migration can't be right for everyone. The
+  operator sets `<VENDOR>_RATE_LIMIT_PER_MIN` in `.env` (defaults in
+  `config.py` = the values above). `runner.apply_rate_limits()` copies them
+  into the vendor rows before a live run (`run_live.py` step 0); the row
+  stays the copy every worker reads per call. Rule for operators:
+  `rate + rate // 10 <= plan limit` (burst headroom).
+  **Same day: budgets too.** `<VENDOR>_BUDGET_CALLS` (≥ 0; 0 = no live calls)
+  and `<VENDOR>_BUDGET_PERIOD` (`monthly` | `total`), defaults = the seed
+  migration's values (tavily 1000/monthly, exa 1200/monthly, serper
+  2500/total, firecrawl 400/monthly). The function is now
+  `runner.apply_vendor_settings()` and copies all three columns. The seed
+  migration's numbers are now only the starting row values; `.env` (or its
+  defaults) overwrites them before every live run. Reminder for operators:
+  the ledger only counts SearchDrift's calls.
+
 - **2026-12-01 — `rate_limit_per_min` added (week 2, chunk 9).** Migration
   `f6a7b8c9d0e1`: INTEGER NOT NULL, default 60, CHECK > 0. Starting values
   sit below each vendor's published limit (checked 2026-11-30): Tavily 60

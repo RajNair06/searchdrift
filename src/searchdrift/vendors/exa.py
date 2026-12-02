@@ -83,9 +83,17 @@ class ExaAdapter:
         }
 
         We extract url and title, join the highlights into one text (one
-        space between excerpts), and add a 1-based rank. An empty
-        highlights list gives empty text (the result then scores as not
-        relevant for entity questions).
+        space between excerpts), and add a 1-based rank. Missing or empty
+        highlights give empty text (the result then scores on its title).
+
+        Field rule (same in all four adapters, 2026-12-01): the URL is
+        required (KeyError if missing: a result we can't identify is
+        malformed). Title and text are optional: missing or null becomes ""
+        and the result is scored on what it has. One odd result must not fail
+        the whole trial; that hid 14 Serper trials and skewed its average.
+        Trade-off: a request that forgot "contents" used to fail loudly
+        (KeyError on "highlights"); now it shows up as empty text and low
+        scores. Request settings are pinned and tested (test_build_request).
 
         Args:
             response: Exa's JSON response as a dict
@@ -94,7 +102,7 @@ class ExaAdapter:
             List of SearchResult
 
         Raises:
-            KeyError: if response is missing expected fields
+            KeyError: if the response has no "results", or a result has no "url"
         """
         results = []
         for i, item in enumerate(response["results"], start=1):
@@ -102,10 +110,8 @@ class ExaAdapter:
                 SearchResult(
                     rank=i,
                     url=item["url"],
-                    title=item["title"],
-                    # KeyError if missing: the request forgot "contents"
-                    # (an adapter bug, not a vendor failure).
-                    text=" ".join(item["highlights"]),
+                    title=item.get("title") or "",
+                    text=" ".join(item.get("highlights") or []),
                 )
             )
         return results
