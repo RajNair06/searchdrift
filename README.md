@@ -1,85 +1,306 @@
 # SearchDrift
 
-**Is your search API getting worse?** SearchDrift measures search vendors
-(Tavily, Exa, Serper) over time against a frozen, hand-written question set and
-tells you when one of them *really* changed — not just noise.
+**Benchmark search APIs on a frozen question set, reproducibly and within budget.**
 
-AI agents and RAG apps build their answers from search results. When a search
-vendor quietly degrades — fewer relevant results, stale pages, a changed
-ranking — everything on top of it degrades too. Vendors don't announce that.
-SearchDrift does.
+> 🚧 **Work in progress.** Everything in this README works today. Commands,
+> config fields, database schema and output formats may still change between
+> versions.
 
-## What it does
+AI agents and RAG apps build their answers from what a search API returns.
+SearchDrift asks every search vendor the same hand-written questions, grades
+the results against known correct answers, and stores everything. Runs on
+the same frozen question set can be compared with each other.
 
-- **Benchmarks vendors** on a versioned gold set of ~150 hand-written questions
-  whose answers are settled and never change, so any score movement points at
-  the vendor.
-- **Two measurement tiers:**
-  - **Tier 1 — direct vendor** (primary signal): a fixed query per question,
-    raw results scored. No LLM in the loop, so a change can only come from the vendor.
-  - **Tier 2 — agent in the loop** (secondary): an LLM agent chooses the queries.
-- **Scores deterministically:** precision / recall / F1 with entity canonicalisation.
-- **Detects drift honestly:** a frozen baseline, paired bootstrap confidence
-  intervals, and Holm/BH multiple-comparison correction, with question count
-  and repeats sized by a power analysis.
-- **Records every external call** (cassettes) so any run replays for free.
-  Development, tests and CI never touch the network.
-- **Never overspends:** a credit ledger reserves budget in the same database
-  transaction as the budget check, before any live call.
+## What it does today
 
-## How it works
+- **Benchmarks four vendors:** Tavily, Exa, Serper and Firecrawl. They sit
+  behind one adapter interface, and each gets the question text exactly as
+  written.
+- **Uses a frozen gold set:** 100 questions whose answers are settled
+  (`goldsets/v1.yaml`). The gold set is versioned and locked by a content
+  hash, so it can never change under you.
+- **Scores deterministically:** precision, recall and F1 for each answer,
+  computed from the vendor's results without an LLM.
+- **Records every vendor response** (a "cassette"). Any run can be replayed and
+  re-graded for free, with no network and no credits.
+- **Never overspends:** before every live call, SearchDrift checks your budget
+  and reserves credits for it in one database transaction. A shared Redis rate
+  limiter keeps you under each vendor's per-minute limit.
+- **Has a CLI and an HTTP API** over the same core.
 
-```
-            ┌──────────────────────┐
-  client ──►│ API (control plane)  │  gold sets, runs, results — never calls vendors
-            └──────────┬───────────┘
-                       │ enqueue trials
-                ┌──────▼──────┐        ┌───────┐
-                │  PostgreSQL │        │ Redis │  distributed rate limiter
-                │ queue · results · cassettes · ledger
-                └──────▲──────┘        └───▲───┘
-                       │ claim (SKIP LOCKED, leases, heartbeats)
-            ┌──────────┴───────────┐       │
-            │ workers × N          │───────┘
-            │ (data plane)         │──► cassette layer ──► credit ledger ──► vendor APIs
-            └──────────────────────┘──► LLM router (Gemini → Groq → Ollama)
-```
+## Requirements
 
-- **Crash-safe queue on Postgres:** if a worker dies mid-trial, its lease
-  expires and another worker picks the trial up. Unique constraints and
-  cassettes make re-execution idempotent — no double results, no double charges.
-- **LLM router:** every LLM call goes through one gateway with a fallback chain,
-  retries, per-provider circuit breakers, token/cost accounting, and the model
-  version requested vs. actually served.
-- **Provenance on every run:** gold-set version, prompt version, model versions,
-  full config, code version.
+- Python 3.12 and [uv](https://docs.astral.sh/uv/)
+- Docker (for Postgres and Redis)
+- An API key for each vendor you want to call live. Replaying recorded runs
+  needs no keys.
 
-## Quick start
+## Setup
+
+Run every command from the repository root. The `.env` and `vendors.yaml`
+files are read from the current directory.
 
 ```bash
-docker compose up -d                  # Postgres + Redis
-cp .env.example .env                  # add your vendor API keys
-uv sync && uv run alembic upgrade head
+git clone <this repo> && cd searchdrift
+uv sync
 
-# vendors.yaml: the vendors you use, what one call costs (credits + USD),
-# your budget and rate limit. Every field is required.
-uv run searchdrift vendors sync
+docker compose up -d                 # Postgres on :15432, Redis on :16379
+docker compose ps                    # wait until both show "healthy"
+
+cp .env.example .env                 # then add the API keys you have
+uv run alembic upgrade head          # create the database schema
+
+uv run searchdrift vendors sync      # vendors.yaml → database
 uv run searchdrift goldset load goldsets/v1.yaml --freeze
-
-uv run searchdrift run estimate --vendors tavily,exa      # spends nothing
-uv run searchdrift benchmark --vendors tavily,exa         # asks before spending
-uv run searchdrift run replay RUN_ID                      # free: from the recordings
-uv run searchdrift --help
 ```
 
-API (`uv run uvicorn searchdrift.api.app:app`, docs at `/docs`): `GET /goldsets`,
-`GET /vendors`, `POST /runs/estimate`, `POST /runs` (needs `max_usd`; optional
-`Idempotency-Key` header; creates the run, a worker executes it:
-`searchdrift run execute RUN_ID`), `GET /runs/{id}`, `/runs/{id}/report`,
-`/runs/{a}/compare/{b}`.
+Check that everything is in place:
+
+```bash
+uv run searchdrift vendors list      # cost, budget, credits used / left
+uv run searchdrift goldset list      # v1: frozen, 100 questions
+```
+
+## Configure your vendors: `vendors.yaml`
+
+This file declares which vendors you benchmark, what one call costs you, and
+your own budget. **Every field is required.** A vendor without a cost fails
+to load before anything touches the database.
+
+```yaml
+vendors:
+  - id: firecrawl
+    cost: {credits_per_call: 2, usd_per_call: 0.0107}
+    budget: {credits: 800, period: monthly}
+    rate_limit_per_min: 8
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | `tavily`, `exa`, `serper` or `firecrawl` (a vendor needs an adapter) |
+| `cost.credits_per_call` | What one search costs in the vendor's own unit. The ledger reserves this much before each live call. |
+| `cost.usd_per_call` | The list price of one search in USD. It makes vendors comparable, and the API's `max_usd` limit is checked against it. It isn't used for billing. |
+| `budget.credits` | Your own cap on credits, in the same unit as `credits_per_call`. `0` means no live calls. |
+| `budget.period` | `monthly` (resets on the 1st, UTC) or `total` (a one-time grant) |
+| `rate_limit_per_min` | Live calls per minute. Keep `rate + rate // 10` at or below your plan's real limit. |
+
+The shipped values match the vendors' free plans. **Check them against your
+own plan**, especially `usd_per_call`.
+
+After editing the file, run `uv run searchdrift vendors sync`. Sync makes the
+database match the file:
+
+- Listed vendors are created or updated, and enabled.
+- Vendors missing from the file are disabled. They are never deleted.
+- `benchmark` runs a sync for you before it estimates anything.
+
+The budget only counts calls SearchDrift makes. If you use the same API key
+elsewhere, set it lower.
+
+API keys go in `.env` (`TAVILY_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`,
+`FIRECRAWL_API_KEY`), never in `vendors.yaml`, which is committed. To use
+another vendors file, set `VENDORS_FILE` or pass `--file`.
+
+## Run a benchmark
+
+### 1. Estimate (spends nothing)
+
+```bash
+uv run searchdrift run estimate --vendors tavily,exa --repeats 1
+```
+
+This shows, per vendor: calls, credits, credits left, cost in USD, and the
+minimum time the rate limits allow.
+
+### 2. Run it live
+
+```bash
+uv run searchdrift benchmark --vendors tavily,exa
+```
+
+The command runs these steps:
+
+1. Syncs `vendors.yaml`.
+2. Shows the estimate and asks you to type `yes`. Nothing is spent before that.
+3. Runs every question against every vendor, showing progress every 15
+   seconds, and records every response.
+4. Prints the report.
+5. Replays the run from its recordings and checks that every score is
+   identical.
+
+Options:
+
+- `--vendors` (default: every enabled vendor)
+- `--goldset N` (default: newest frozen)
+- `--k` (results per query, 1–10, default 5)
+- `--repeats`
+
+To run without the prompt, for example from a script or cron, give a
+spending limit:
+
+```bash
+uv run searchdrift benchmark --yes --max-usd 2.00
+```
+
+Commit your code before a live run. Each run records the git SHA it ran
+with, and uncommitted changes are stored as `<sha>-dirty`.
+
+### 3. Read the results
+
+```bash
+uv run searchdrift run report RUN_ID
+```
+
+```
+vendor     unit      trials   ok fail skip      P      R     F1  p50 ms
+exa        entities      50   50    0    0  …
+exa        urls          50   50    0    0  …
+exa        ALL          100  100    0    0  …
+```
+
+- **Entity questions** ("Who created Linux?") are scored on whether the
+  results mention the answer or one of its aliases.
+- **URL questions** ("Where are the official asyncio docs?") are scored on
+  whether the results contain the right page. A URL question has one correct
+  page, so its precision can't exceed 1/k.
+- Failed trials (timeouts, HTTP errors, unreadable responses) are listed
+  separately and left out of the averages. A failed trial has no score; it
+  doesn't count as 0.
+
+The scores are averages from a single run, with no error bars. Run
+`--repeats` more than once to see how much a vendor varies.
+
+### 4. Replay, re-grade and compare (free)
+
+```bash
+uv run searchdrift run replay RUN_ID           # re-grade from recordings, compare with RUN_ID
+uv run searchdrift run compare RUN_A RUN_B     # trial-by-trial exact comparison
+uv run searchdrift run show RUN_ID             # status, config, trial counts
+```
+
+A replay uses no network and no credits. It exits with code 1 if any score
+differs from the source run. That's expected after you change a parser or the
+scorer, and a sign of a bug otherwise.
+
+## Stop a vendor immediately
+
+```bash
+uv run searchdrift vendors disable firecrawl   # stops its next live call, even mid-run
+uv run searchdrift vendors enable firecrawl
+```
+
+A disabled vendor stays disabled until the next `vendors sync`.
+
+## HTTP API
+
+```bash
+uv run uvicorn searchdrift.api.app:app         # http://localhost:8000/docs
+```
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/health` | 200 if Postgres is reachable, 503 if not |
+| GET | `/goldsets` | Gold sets with status and question count |
+| GET | `/vendors` | Cost, budget, credits used and left, rate limit |
+| POST | `/runs/estimate` | What a live run would spend. Spends nothing. |
+| POST | `/runs` | Creates a live run. It doesn't execute it (see below). |
+| GET | `/runs/{id}` | Status, config, trial counts |
+| GET | `/runs/{id}/report` | Per-vendor P / R / F1 and failures |
+| GET | `/runs/{a}/compare/{b}` | Trial-by-trial score comparison |
+
+Creating a run needs a spending limit, `max_usd`. A request whose estimate is
+above it is refused with 409. If you send an `Idempotency-Key` header,
+retrying the same request returns the same run instead of creating a second
+one.
+
+```bash
+curl -X POST localhost:8000/runs \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: my-run-2026-12-06' \
+  -d '{"goldset": 1, "vendors": ["tavily", "exa"], "repeats": 1, "max_usd": "2.00"}'
+```
+
+The API never calls a vendor. To execute a run it created:
+
+```bash
+uv run searchdrift run execute RUN_ID
+```
+
+## Write your own gold set
+
+A gold set is a YAML file. Copy the format of `goldsets/v1.yaml`:
+
+```yaml
+version: 2
+description: My questions
+questions:
+  - key: linux-creator                      # unique within the set
+    text: Who created the Linux operating system?
+    scoring_unit: entities
+    gold:
+      - {name: Linus Torvalds, aliases: [Linus Torvalds, Torvalds]}
+    verification: https://en.wikipedia.org/wiki/Linux
+
+  - key: python-asyncio-docs
+    text: Where is the official Python documentation for asyncio?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/library/asyncio.html"}   # add `match: prefix` for a URL prefix
+    verification: HTTP 200 (2026-11-28)
+```
+
+Then load it:
+
+```bash
+uv run searchdrift goldset load goldsets/v2.yaml            # draft: reload as often as you like
+uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, freeze
+```
+
+- Only frozen gold sets can be run.
+- **Freezing is one-way.** To fix a frozen set, publish a new version.
+- Freezing is refused while any `verification` still contains `UNVERIFIED`.
+
+## Troubleshooting
+
+| Message | Fix |
+|---|---|
+| `can't connect … Is docker compose up -d running?` | Start Postgres and Redis: `docker compose up -d`. The ports are 15432 and 16379, not the defaults. |
+| `No API key for exa: set EXA_API_KEY in .env` | Add the key to `.env`, or leave that vendor out with `--vendors`. |
+| `Vendor 'x' has no cost` | Add it to `vendors.yaml`, then run `uv run searchdrift vendors sync`. |
+| `needs N credits … but has M left` / `Over budget` | Fewer `--repeats` or vendors, or raise `budget.credits` (and sync). |
+| `No frozen gold set` | `uv run searchdrift goldset load goldsets/v1.yaml --freeze` |
+| `Rate limiter unreachable` | Redis isn't running: `docker compose up -d`. |
+| A table or column is missing | `uv run alembic upgrade head` |
+
+## Development
+
+```bash
+docker compose up -d
+uv run pytest            # needs Postgres + Redis; never calls a vendor
+uv run ruff check src tests
+```
+
+The tests and CI run with no API keys and no network access. Vendor calls are
+mocked or replayed from recordings.
+
+```
+src/searchdrift/
+  cli.py            the `searchdrift` command
+  api/app.py        the HTTP API
+  pipeline.py       the operations both of them call
+  runner.py         creates and executes runs, trial by trial
+  vendors/          one adapter per search vendor
+  cassette.py       records and replays vendor calls
+  ledger.py         budget check + credit reservation
+  ratelimit.py      Redis token bucket, shared by every process
+  scoring.py        precision / recall / F1
+  vendor_config.py  vendors.yaml loading + sync
+  gold.py           gold-set YAML validation (gold_store.py: load + freeze)
+goldsets/           gold sets (YAML)
+vendors.yaml        your vendors, costs and budgets
+```
 
 ## Stack
 
-Python 3.12 · FastAPI · SQLAlchemy 2.0 (async) · asyncpg · Alembic · PostgreSQL ·
-Redis · httpx · pytest · Docker Compose · OpenTelemetry + Prometheus/Grafana
-
+Python 3.12 · FastAPI · Typer · SQLAlchemy 2.0 (async) · asyncpg · Alembic ·
+PostgreSQL · Redis · httpx · pytest · Docker Compose
