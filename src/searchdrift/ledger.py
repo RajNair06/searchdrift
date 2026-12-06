@@ -1,8 +1,11 @@
 """Credit ledger: budget checking, reservation, and settlement.
 
 Every live vendor call goes through this module:
-1. Reserve a credit BEFORE the call (check budget + insert entry)
-2. Settle the credit AFTER the call (mark as settled, released, or uncertain)
+1. Reserve credits BEFORE the call (check budget + insert entry)
+2. Settle them AFTER the call (mark as settled, released, or uncertain)
+
+Amounts are in the vendor's own unit: one call reserves vendor.credits_per_call
+(Firecrawl: 2), and the budget (vendor.budget_credits) is in the same unit.
 
 The reservation is atomic: the budget check and the insert happen in the same
 database transaction, with a row-level lock on the vendor. This prevents two
@@ -30,12 +33,14 @@ class BudgetExceededError(Exception):
     The runner aborts the run: run → failed, unfinished trials → skipped.
     """
 
-    def __init__(self, vendor_id: str, used: int, budget: int):
+    def __init__(self, vendor_id: str, used: int, budget: int, needed: int = 1):
         self.vendor_id = vendor_id
         self.used = used
         self.budget = budget
+        self.needed = needed
         super().__init__(
-            f"Budget exceeded for {vendor_id}: {used}/{budget} credits used"
+            f"Budget exceeded for {vendor_id}: {used}/{budget} credits used, "
+            f"a call needs {needed}"
         )
 
 
@@ -52,8 +57,9 @@ class VendorDisabledError(Exception):
 
 
 async def credits_used(db: AsyncSession, vendor: Vendor) -> int:
-    """Counted ledger entries of this vendor in its current budget period."""
-    query = select(func.count()).select_from(LedgerEntry).where(
+    """Credits of this vendor's counted entries in its current budget period."""
+    # coalesce: SUM over zero rows is NULL, not 0.
+    query = select(func.coalesce(func.sum(LedgerEntry.credits), 0)).where(
         LedgerEntry.vendor_id == vendor.id,
         LedgerEntry.state.in_(COUNTED_STATES),
     )
@@ -73,7 +79,7 @@ async def reserve_credit(
     vendor_id: str,
     trial_id: UUID,
 ) -> LedgerEntry:
-    """Reserve one credit for a live vendor call.
+    """Reserve credits (vendor.credits_per_call) for one live vendor call.
 
     Checks the vendor's budget and creates a 'reserved' ledger entry.
     The check and insert are atomic: the vendor row is locked with
@@ -116,14 +122,17 @@ async def reserve_credit(
 
     # Step 3: Count what this period has used, and check the budget
     used = await credits_used(db, vendor)
-    if used >= vendor.budget_calls:
-        raise BudgetExceededError(vendor_id, used, vendor.budget_calls)
+    if used + vendor.credits_per_call > vendor.budget_credits:
+        raise BudgetExceededError(
+            vendor_id, used, vendor.budget_credits, vendor.credits_per_call
+        )
 
     # Step 4: Create the reservation
     entry = LedgerEntry(
         vendor_id=vendor_id,
         trial_id=trial_id,
         state=LedgerState.RESERVED,
+        credits=vendor.credits_per_call,  # snapshot: a later price change can't alter it
     )
     db.add(entry)
     await db.flush()  # Get the entry.id back

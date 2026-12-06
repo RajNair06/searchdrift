@@ -113,7 +113,7 @@ async def test_record_cassette(db: AsyncSession):
     vendor = Vendor(
         id="tavily-record-test",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)
@@ -154,7 +154,7 @@ async def test_find_cassette_found(db: AsyncSession):
     vendor = Vendor(
         id="tavily-find-test",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)

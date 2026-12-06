@@ -4,6 +4,9 @@
 > week 2 chunk 6b. **Note 2026-11-28:** sync and freeze are functions in
 > `src/searchdrift/gold_store.py`, run by `scripts/load_gold_set.py`. The HTTP
 > endpoints in §9 come later with the API and will call the same functions.
+> **Note 2026-12-06:** the script is now `searchdrift goldset load PATH [--freeze]`
+> (via `pipeline.load_gold_set`); `GET /goldsets` lists them. The YAML file stays
+> the source of truth: the API has no write endpoint for gold sets.
 > Freeze also rejects questions still marked `UNVERIFIED` (Question.md rule 10)
 > and re-validates each stored row. **v1 frozen 2026-11-28 17:58 UTC, 100
 > questions, content_hash `c7f369da…cc0baef`.**

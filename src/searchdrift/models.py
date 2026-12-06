@@ -12,6 +12,7 @@ alembic/env.py can see every table via Base.metadata.
 
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy import (
@@ -22,6 +23,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     Text,
     UniqueConstraint,
     Uuid,
@@ -146,7 +148,14 @@ class Vendor(Base):
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)  # natural key: 'tavily'
     enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
-    budget_calls: Mapped[int] = mapped_column(Integer)
+    # Cost and budget come from vendors.yaml (vendor_config.sync_vendors).
+    # Budget is in the vendor's OWN unit (credits), the same unit as
+    # credits_per_call: Firecrawl charges 2 credits per search.
+    credits_per_call: Mapped[int] = mapped_column(Integer)
+    # List price in USD: makes vendors comparable. NULL only on rows created
+    # before 2026-12-06 and never synced; a live run refuses them.
+    usd_per_call: Mapped[Decimal | None] = mapped_column(Numeric(10, 6))
+    budget_credits: Mapped[int] = mapped_column(Integer)
     budget_period: Mapped[BudgetPeriod] = mapped_column(EnumText(BudgetPeriod))
     # Max live calls per minute, shared by every worker (Redis token bucket).
     rate_limit_per_min: Mapped[int] = mapped_column(Integer, server_default="60")
@@ -160,7 +169,9 @@ class Vendor(Base):
     ledger_entries: Mapped[list["LedgerEntry"]] = relationship(back_populates="vendor")
 
     __table_args__ = (
-        CheckConstraint("budget_calls >= 0", name="ck_vendors_budget_non_negative"),
+        CheckConstraint("budget_credits >= 0", name="ck_vendors_budget_non_negative"),
+        CheckConstraint("credits_per_call > 0", name="ck_vendors_credits_per_call_positive"),
+        CheckConstraint("usd_per_call >= 0", name="ck_vendors_usd_per_call_non_negative"),
         CheckConstraint("rate_limit_per_min > 0", name="ck_vendors_rate_limit_positive"),
         check_in("budget_period", BudgetPeriod, "ck_vendors_budget_period"),
     )
@@ -229,6 +240,9 @@ class Run(Base):
         ForeignKey("gold_sets.id", ondelete="RESTRICT"),
     )
     config: Mapped[dict] = mapped_column(JSONB)
+    # Client-chosen key of the POST /runs request that created this run.
+    # UNIQUE: sending the same request twice can't create two runs.
+    idempotency_key: Mapped[str | None] = mapped_column(Text)
     code_version: Mapped[str] = mapped_column(Text)  # git SHA
     status: Mapped[RunStatus] = mapped_column(
         EnumText(RunStatus), server_default=RunStatus.PENDING.value
@@ -246,6 +260,8 @@ class Run(Base):
 
     __table_args__ = (
         check_in("status", RunStatus, "ck_runs_status"),
+        # Many NULLs are allowed: runs created without a key don't collide.
+        UniqueConstraint("idempotency_key", name="uq_runs_idempotency_key"),
     )
 
 
@@ -389,6 +405,10 @@ class LedgerEntry(Base):
     state: Mapped[LedgerState] = mapped_column(
         EnumText(LedgerState), server_default=LedgerState.RESERVED.value
     )
+    # Credits reserved for this call: a snapshot of vendor.credits_per_call
+    # at reservation time. Not derived data: the price can change later,
+    # and what we reserved THEN must not change with it.
+    credits: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
@@ -407,6 +427,7 @@ class LedgerEntry(Base):
             name="ck_ledger_entries_reserved_resolved",
         ),
         check_in("state", LedgerState, "ck_ledger_entries_state"),
+        CheckConstraint("credits > 0", name="ck_ledger_entries_credits_positive"),
         # Budget checks count one vendor's entries in a period — this index
         # makes that fast.
         Index("ix_ledger_entries_vendor_created", "vendor_id", "created_at"),

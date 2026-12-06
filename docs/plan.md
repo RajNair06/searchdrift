@@ -91,6 +91,7 @@ SearchDrift hits all three.
   - Leases, heartbeats, visibility timeouts, fencing tokens. Leader election and Raft at a conceptual level
   - Load balancers: L4 vs L7, health checks
 - **Reading:** DDIA ch. 5–9, the Raft visualization (raft.github.io), Kleppmann's "How to do distributed locking". Read how libraries like river and pgmq implement Postgres queues.
+- *Note (2026-12-06): week 3 starts by turning the scripts into a `searchdrift` CLI (Typer) + API over one shared core, with vendors declared in `vendors.yaml` (cost per call compulsory: credits for the budget, USD for comparison). The API only creates runs; workers execute them.*
 - **Build:** split into a control-plane API plus N workers. Postgres queue with SKIP LOCKED, leases and heartbeats, reclaiming expired leases, idempotent trial execution (unique constraints plus cassettes), and graceful shutdown.
 - **Deliverable:** a chaos test. Kill workers at random mid-run: every trial ends up with exactly one result, and the ledger is never double-charged. Write blog post #1, e.g. "A crash-safe job queue on Postgres, and the bugs I hit".
 

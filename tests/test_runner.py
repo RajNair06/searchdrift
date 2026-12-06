@@ -17,8 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import searchdrift.runner as runner_module
 from searchdrift.cassette import hash_request, record_cassette
-from searchdrift.config import Settings
-from searchdrift.enums import BudgetPeriod, ErrorKind, LedgerState, RunMode, RunStatus, TrialStatus
+from searchdrift.enums import ErrorKind, LedgerState, RunMode, RunStatus, TrialStatus
 from searchdrift.ledger import credits_used
 from searchdrift.models import GoldSet, LedgerEntry, Question, Run, Score, Trial, Vendor
 from searchdrift.report import (
@@ -32,7 +31,6 @@ from searchdrift.report import (
 from searchdrift.runner import (
     RunConfig,
     RunError,
-    apply_vendor_settings,
     create_run,
     execute_run,
     replay_run,
@@ -65,33 +63,29 @@ async def _vendors(
     enabled: bool = True,
     credits_left: int = 1000,
     rate_limit_per_min: int = 60,
+    credits_per_call: int = 1,
+    usd_per_call: str | None = "0.01",
 ) -> None:
     """Set vendor rows for this test (rolled back after it).
 
     The budget is set to (credits already used this month + credits_left), so
     tests stay correct after real live runs have spent real credits.
     """
+    values = {
+        "enabled": enabled,
+        "budget_period": "monthly",
+        "rate_limit_per_min": rate_limit_per_min,
+        "credits_per_call": credits_per_call,
+        "usd_per_call": usd_per_call,
+    }
     for vendor_id in vendor_ids:
         await db.execute(
             insert(Vendor)
-            .values(
-                id=vendor_id,
-                enabled=enabled,
-                budget_calls=0,
-                budget_period="monthly",
-                rate_limit_per_min=rate_limit_per_min,
-            )
-            .on_conflict_do_update(
-                index_elements=[Vendor.id],
-                set_={
-                    "enabled": enabled,
-                    "budget_period": "monthly",
-                    "rate_limit_per_min": rate_limit_per_min,
-                },
-            )
+            .values(id=vendor_id, budget_credits=0, **values)
+            .on_conflict_do_update(index_elements=[Vendor.id], set_=values)
         )
         vendor = await db.get(Vendor, vendor_id, populate_existing=True)
-        vendor.budget_calls = await credits_used(db, vendor) + credits_left
+        vendor.budget_credits = await credits_used(db, vendor) + credits_left
     await db.flush()
 
 
@@ -555,7 +549,25 @@ async def test_create_live_run_rejects_too_small_budget(db):
     await _vendors(db, "tavily", credits_left=1)
     gold_set = await _gold_set(db, 77714)
 
-    with pytest.raises(RunError, match="needs 2 calls but has 1 left"):
+    with pytest.raises(RunError, match=r"needs 2 credits \(2 calls × 1\) but has 1 left"):
+        await _live_run(db, gold_set, ["tavily"])
+
+
+async def test_create_live_run_counts_credits_per_call(db):
+    """3 credits left is enough for 2 calls at 1 credit, not at 2 credits."""
+    await _vendors(db, "firecrawl", credits_left=3, credits_per_call=2)
+    gold_set = await _gold_set(db, 77723)  # 2 questions
+
+    with pytest.raises(RunError, match=r"needs 4 credits \(2 calls × 2\) but has 3 left"):
+        await _live_run(db, gold_set, ["firecrawl"])
+
+
+async def test_create_live_run_refuses_vendor_without_cost(db):
+    """A vendor row never synced from vendors.yaml has no usd_per_call."""
+    await _vendors(db, "tavily", usd_per_call=None)
+    gold_set = await _gold_set(db, 77724)
+
+    with pytest.raises(RunError, match="has no cost.*vendors sync"):
         await _live_run(db, gold_set, ["tavily"])
 
 
@@ -614,52 +626,6 @@ async def test_rate_limit_is_read_from_the_vendor_row_per_call(db):
     await execute_run(db, run.id, clients={"tavily": client}, limiter=limiter)
 
     assert limiter.calls == [("tavily", 60), ("tavily", 5)]
-
-
-async def test_apply_vendor_settings_copies_env_values_into_vendor_rows(db):
-    await _vendors(db, "tavily", "exa", rate_limit_per_min=1)
-    await db.execute(
-        insert(Vendor)
-        .values(id="mockvendor", budget_calls=0, budget_period="total", rate_limit_per_min=7)
-        .on_conflict_do_nothing()
-    )
-    settings = Settings(
-        _env_file=None,
-        tavily_rate_limit_per_min=90,
-        tavily_budget_calls=123,
-        tavily_budget_period="total",
-    )
-
-    applied = await apply_vendor_settings(db, settings)
-    await db.flush()
-
-    assert applied["tavily"] == {
-        "rate_limit_per_min": 90,  # from the environment
-        "budget_calls": 123,
-        "budget_period": BudgetPeriod.TOTAL,
-    }
-    assert applied["exa"]["rate_limit_per_min"] == 300  # the defaults
-    assert applied["exa"]["budget_calls"] == 1200
-    assert "mockvendor" not in applied
-    rows = {
-        v.id: (v.rate_limit_per_min, v.budget_calls, v.budget_period)
-        for v in await db.scalars(select(Vendor).execution_options(populate_existing=True))
-    }
-    assert rows["tavily"] == (90, 123, "total")
-    assert rows["exa"] == (300, 1200, "monthly")
-    assert rows["mockvendor"] == (7, 0, "total")  # no settings: row keeps its values
-
-
-async def test_budget_from_env_is_enforced(db):
-    """A budget set in .env reaches the ledger: a run that needs more is refused."""
-    await _vendors(db, "tavily")
-    gold_set = await _gold_set(db, 77718)  # 2 questions → needs 2 calls
-    used = await credits_used(db, await db.get(Vendor, "tavily"))
-    await apply_vendor_settings(db, Settings(_env_file=None, tavily_budget_calls=used + 1))
-    await db.flush()
-
-    with pytest.raises(RunError, match="needs 2 calls but has 1 left"):
-        await _live_run(db, gold_set, ["tavily"])
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,400 @@
+"""`searchdrift` command line: a thin front door over pipeline.py.
+
+Each command parses its options, opens the database, calls the pipeline and
+prints. No logic of its own: the API calls the same functions.
+
+    searchdrift --help
+    searchdrift benchmark --vendors tavily,exa --repeats 1
+"""
+
+import asyncio
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from decimal import Decimal
+from functools import wraps
+from typing import Annotated
+
+import typer
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from searchdrift import pipeline
+from searchdrift.config import get_settings
+from searchdrift.db import open_database
+from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
+from searchdrift.ledger import BudgetExceededError
+from searchdrift.report import compare_scores, comparison_text, report_text
+from searchdrift.runner import RunError, trial_counts
+
+app = typer.Typer(no_args_is_help=True, help="Benchmark search APIs against a frozen gold set.")
+goldset_app = typer.Typer(no_args_is_help=True, help="Load, freeze and list gold sets.")
+vendors_app = typer.Typer(no_args_is_help=True, help="Sync vendors.yaml; kill switch.")
+run_app = typer.Typer(no_args_is_help=True, help="Estimate, execute, replay, inspect runs.")
+app.add_typer(goldset_app, name="goldset")
+app.add_typer(vendors_app, name="vendors")
+app.add_typer(run_app, name="run")
+
+# Errors a user can cause and fix: print one line, exit 1. Anything else is
+# a bug and keeps its full traceback.
+USER_ERRORS = (
+    RunError,
+    ValidationError,
+    FileNotFoundError,
+    LookupError,
+    GoldSetFrozenError,
+    FreezeValidationError,
+    BudgetExceededError,
+    ValueError,
+)
+
+
+def command(fn: Callable[..., Awaitable[int | None]]) -> Callable[..., None]:
+    """Run an async command function with asyncio; turn user errors into exit 1.
+
+    Typer calls plain functions, so each async command is wrapped once here
+    instead of writing asyncio.run() in every command.
+    """
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs) -> None:
+        try:
+            code = asyncio.run(fn(*args, **kwargs))
+        except USER_ERRORS as exc:
+            typer.secho(f"Error: {exc}", fg="red", err=True)
+            raise typer.Exit(1) from None
+        except OSError as exc:  # connection refused: Postgres (or Redis) isn't running
+            typer.secho(
+                f"Error: can't connect ({exc}). Is `docker compose up -d` running?",
+                fg="red",
+                err=True,
+            )
+            raise typer.Exit(1) from None
+        if code:
+            raise typer.Exit(code)
+
+    return wrapper
+
+
+@asynccontextmanager
+async def _sessions() -> AsyncIterator[async_sessionmaker]:
+    async with open_database(get_settings().database_url) as sessionmaker:
+        yield sessionmaker
+
+
+@asynccontextmanager
+async def _db() -> AsyncIterator[AsyncSession]:
+    async with _sessions() as sessionmaker, sessionmaker() as db:
+        yield db
+
+
+def _vendor_list(value: str | None) -> list[str] | None:
+    return [v.strip() for v in value.split(",") if v.strip()] if value else None
+
+
+# Shared option types (Annotated keeps the command signatures short).
+GoldsetOpt = Annotated[
+    int | None, typer.Option("--goldset", "-g", help="Gold set version (default: newest frozen)")
+]
+VendorsOpt = Annotated[
+    str | None, typer.Option(help="Comma-separated vendor ids (default: every enabled vendor)")
+]
+KOpt = Annotated[int, typer.Option(help="Results per query (1-10)")]
+RepeatsOpt = Annotated[int, typer.Option(help="Repeats per question and vendor")]
+VendorsFileOpt = Annotated[
+    str | None, typer.Option("--file", help="Vendors file (default: VENDORS_FILE or vendors.yaml)")
+]
+
+
+# ---------------------------------------------------------------------------
+# goldset
+# ---------------------------------------------------------------------------
+
+
+@goldset_app.command("load")
+@command
+async def goldset_load(
+    path: str,
+    freeze: Annotated[bool, typer.Option(help="Validate, hash and freeze (one-way)")] = False,
+) -> None:
+    """Sync a gold-set YAML file into the database (draft), optionally freeze it."""
+    async with _db() as db:
+        gold_set = await pipeline.load_gold_set(db, path, freeze)
+        await db.commit()  # one transaction: sync and freeze land together or not at all
+    typer.echo(f"GoldSet v{gold_set.version}: {gold_set.status}")
+    if gold_set.content_hash:
+        typer.echo(f"content_hash = {gold_set.content_hash}")
+
+
+@goldset_app.command("list")
+@command
+async def goldset_list() -> None:
+    """List gold sets with their status and question count."""
+    async with _db() as db:
+        rows = await pipeline.list_gold_sets(db)
+    typer.echo(f"{'version':>7} {'status':<7} {'questions':>9}  description")
+    for g in rows:
+        typer.echo(f"{g.version:>7} {g.status:<7} {g.questions:>9}  {g.description.strip()[:60]}")
+
+
+# ---------------------------------------------------------------------------
+# vendors
+# ---------------------------------------------------------------------------
+
+
+@vendors_app.command("sync")
+@command
+async def vendors_sync(file: VendorsFileOpt = None) -> None:
+    """Make the vendor rows match vendors.yaml (cost, budget, rate limit)."""
+    path = file or get_settings().vendors_file
+    async with _db() as db:
+        result = await pipeline.sync_vendor_file(db, path)
+        await db.commit()
+    typer.echo(
+        f"Synced {path}: created {result.created or '-'}, updated {result.updated or '-'}, "
+        f"disabled {result.disabled or '-'}"
+    )
+
+
+@vendors_app.command("list")
+@command
+async def vendors_list() -> None:
+    """Every vendor: cost, budget, credits used and left, rate limit."""
+    async with _db() as db:
+        rows = await pipeline.list_vendors(db)
+    typer.echo(
+        f"{'vendor':<10} {'on':<3} {'cr/call':>7} {'$/call':>9} {'budget':>7} "
+        f"{'period':<8} {'used':>6} {'left':>6} {'rate/min':>8}"
+    )
+    for v in rows:
+        usd = "-" if v.usd_per_call is None else f"{v.usd_per_call:.4f}"
+        typer.echo(
+            f"{v.id:<10} {'yes' if v.enabled else 'no':<3} {v.credits_per_call:>7} {usd:>9} "
+            f"{v.budget_credits:>7} {v.budget_period:<8} {v.credits_used:>6} "
+            f"{v.credits_left:>6} {v.rate_limit_per_min:>8}"
+        )
+
+
+@vendors_app.command("disable")
+@command
+async def vendors_disable(vendor_id: str) -> None:
+    """Kill switch: stop a vendor's live calls now, even mid-run."""
+    async with _db() as db:
+        await pipeline.set_vendor_enabled(db, vendor_id, False)
+        await db.commit()
+    typer.echo(f"{vendor_id} disabled (until the next `vendors sync`)")
+
+
+@vendors_app.command("enable")
+@command
+async def vendors_enable(vendor_id: str) -> None:
+    """Undo the kill switch."""
+    async with _db() as db:
+        await pipeline.set_vendor_enabled(db, vendor_id, True)
+        await db.commit()
+    typer.echo(f"{vendor_id} enabled")
+
+
+# ---------------------------------------------------------------------------
+# run
+# ---------------------------------------------------------------------------
+
+
+def _print_estimate(estimate: pipeline.RunEstimate) -> None:
+    typer.echo(
+        f"GoldSet v{estimate.gold_set_version}: "
+        f"{estimate.questions} questions × {estimate.repeats} repeat(s)"
+    )
+    typer.echo(f"{'vendor':<10} {'calls':>6} {'credits':>8} {'left':>7} {'USD':>9} {'min.time':>9}")
+    for v in estimate.vendors:
+        usd = "-" if v.usd is None else f"{v.usd:.2f}"
+        flag = "  ← over budget" if v.credits > v.credits_left else ""
+        typer.echo(
+            f"{v.vendor_id:<10} {v.calls:>6} {v.credits:>8} {v.credits_left:>7} {usd:>9} "
+            f"{v.min_minutes:>7.0f} m{flag}"
+        )
+    total = estimate.total_usd
+    typer.echo(
+        f"Total ≈ ${'-' if total is None else f'{total:.2f}'} at list price; "
+        f"≥ {estimate.min_minutes:.0f} min (rate limits) plus network time."
+    )
+
+
+@run_app.command("estimate")
+@command
+async def run_estimate(
+    goldset: GoldsetOpt = None,
+    vendors: VendorsOpt = None,
+    k: KOpt = 5,
+    repeats: RepeatsOpt = 1,
+) -> None:
+    """What a live run would spend. Spends nothing."""
+    request = pipeline.RunRequest(
+        goldset=goldset, vendors=_vendor_list(vendors), k=k, repeats=repeats
+    )
+    async with _db() as db:
+        gold_set, config = await pipeline.plan_live_run(db, request)
+        _print_estimate(await pipeline.estimate_run(db, gold_set, config))
+
+
+@run_app.command("execute")
+@command
+async def run_execute(run_id: uuid.UUID) -> int:
+    """Execute a pending run (e.g. one created by POST /runs). Live runs spend credits."""
+    async with _sessions() as sessionmaker:
+        return await _execute_with_progress(sessionmaker, run_id)
+
+
+@run_app.command("show")
+@command
+async def run_show(run_id: uuid.UUID) -> None:
+    """A run's status, config and trial counts."""
+    async with _db() as db:
+        info = await pipeline.get_run(db, run_id)
+    typer.echo(
+        f"Run {info.id}: {info.status} (GoldSet v{info.gold_set_version}, {info.code_version})"
+    )
+    typer.echo(f"config: {info.config}")
+    typer.echo(f"trials: {info.trials}")
+    if info.error:
+        typer.echo(f"error: {info.error}")
+
+
+@run_app.command("report")
+@command
+async def run_report(run_id: uuid.UUID) -> None:
+    """Per-vendor precision / recall / F1 and failures of a run."""
+    async with _db() as db:
+        await pipeline.get_run(db, run_id)  # NotFoundError instead of an empty table
+        typer.echo(await report_text(db, run_id))
+
+
+@run_app.command("replay")
+@command
+async def run_replay(run_id: uuid.UUID) -> int:
+    """Replay a run from its cassettes (free), report it, compare every score.
+
+    Exit 1 if any score differs: expected only after a parser/scorer change.
+    """
+    async with _db() as db:
+        return await _replay_report_compare(db, run_id)
+
+
+@run_app.command("compare")
+@command
+async def run_compare(run_a: uuid.UUID, run_b: uuid.UUID) -> int:
+    """Compare two runs' scores trial by trial (exact equality)."""
+    async with _db() as db:
+        result = await compare_scores(db, run_a, run_b)
+    typer.echo(comparison_text(result, "A", "B"))
+    return 1 if (result.different or result.only_in_a or result.only_in_b) else 0
+
+
+async def _replay_report_compare(db: AsyncSession, run_id: uuid.UUID) -> int:
+    replay, result = await pipeline.replay_and_compare(db, run_id)
+    typer.echo(f"\nReplay run {replay.id} of {run_id}: {replay.status}\n")
+    typer.echo(await report_text(db, replay.id))
+    typer.echo("\nCompared with the source run: " + comparison_text(result, "source", "replay"))
+    return 1 if (result.different or result.only_in_a or result.only_in_b) else 0
+
+
+async def _execute_with_progress(sessionmaker: async_sessionmaker, run_id: uuid.UUID) -> int:
+    async with sessionmaker() as db:
+        total = sum((await trial_counts(db, run_id)).values())
+        progress = asyncio.create_task(_show_progress(sessionmaker, run_id, total))
+        try:
+            counts = await pipeline.execute(db, run_id, get_settings())
+        finally:
+            progress.cancel()
+        typer.echo(f"Run {run_id} finished: {dict(counts)}")
+        info = await pipeline.get_run(db, run_id)
+        if info.error:
+            typer.secho(f"Run failed: {info.error}", fg="red")
+            return 1
+        return 0
+
+
+async def _show_progress(sessionmaker: async_sessionmaker, run_id: uuid.UUID, total: int) -> None:
+    """Print trial counts every 15 s, on its OWN session (the runner's is busy)."""
+    start = time.monotonic()
+    while True:
+        await asyncio.sleep(15)
+        async with sessionmaker() as db:
+            counts = await trial_counts(db, run_id)
+        done = total - counts.get("pending", 0) - counts.get("running", 0)
+        typer.echo(f"  [{time.monotonic() - start:5.0f}s] {done}/{total} trials done")
+
+
+# ---------------------------------------------------------------------------
+# benchmark: the whole pipeline
+# ---------------------------------------------------------------------------
+
+
+@app.command()
+@command
+async def benchmark(
+    goldset: GoldsetOpt = None,
+    vendors: VendorsOpt = None,
+    k: KOpt = 5,
+    repeats: RepeatsOpt = 1,
+    file: VendorsFileOpt = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Don't ask; needs --max-usd")] = False,
+    # float here (Typer has no Decimal type); converted to Decimal below.
+    max_usd: Annotated[
+        float | None, typer.Option(help="Refuse if the estimate is above this (USD)")
+    ] = None,
+) -> int:
+    """Live benchmark: sync vendors → estimate → confirm → run → report → replay → compare.
+
+    ⚠️ Spends real credits after confirmation. Commit first: the run records
+    the git SHA, and uncommitted code is stored as "<sha>-dirty".
+    """
+    if yes and max_usd is None:
+        # Without a person to say "yes", a stated limit is the only guard.
+        raise typer.BadParameter("--yes needs --max-usd")
+    request = pipeline.RunRequest(
+        goldset=goldset, vendors=_vendor_list(vendors), k=k, repeats=repeats
+    )
+    path = file or get_settings().vendors_file
+
+    async with _sessions() as sessionmaker:
+        async with sessionmaker() as db:
+            # 1. vendors.yaml → rows, so the estimate and the ledger use YOUR numbers.
+            synced = await pipeline.sync_vendor_file(db, path)
+            await db.commit()
+            typer.echo(f"Vendors synced from {path} (updated: {synced.updated or '-'})\n")
+
+            # 2. Estimate. Nothing is spent before the confirmation.
+            gold_set, config = await pipeline.plan_live_run(db, request)
+            estimate = await pipeline.estimate_run(db, gold_set, config)
+            _print_estimate(estimate)
+            if estimate.over_budget:
+                typer.secho(f"Over budget: {', '.join(estimate.over_budget)}", fg="red")
+                return 1
+            await db.rollback()  # end the read transaction before waiting for a person
+            if not yes:
+                answer = await asyncio.to_thread(
+                    typer.prompt, '\nType "yes" to spend these credits', default="no"
+                )
+                if answer.strip() != "yes":
+                    typer.echo("Nothing spent.")
+                    return 0
+
+            # 3. Create (budget pre-check + max_usd), then execute.
+            limit = None if max_usd is None else Decimal(str(max_usd))
+            run, _ = await pipeline.create_live_run(db, request, max_usd=limit)
+            await db.commit()
+            run_id = run.id
+            typer.echo(f"\nLive run {run_id} ({run.code_version})")
+
+        if await _execute_with_progress(sessionmaker, run_id):
+            return 1
+        async with sessionmaker() as db:
+            typer.echo("\n" + await report_text(db, run_id))
+            # 4. Replay right away: proves the recordings reproduce the scores.
+            return await _replay_report_compare(db, run_id)
+
+
+if __name__ == "__main__":
+    app()

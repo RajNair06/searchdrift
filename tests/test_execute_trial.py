@@ -29,7 +29,7 @@ async def test_execute_trial_live_success(db: AsyncSession):
     vendor = Vendor(
         id="tavily-live-success",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)
@@ -78,7 +78,7 @@ async def test_execute_trial_live_timeout(db: AsyncSession):
     vendor = Vendor(
         id="tavily-live-timeout",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)
@@ -111,7 +111,7 @@ async def test_execute_trial_live_connection_error(db: AsyncSession):
     vendor = Vendor(
         id="tavily-live-connerr",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)
@@ -143,7 +143,7 @@ async def test_execute_trial_live_http_500(db: AsyncSession):
     vendor = Vendor(
         id="tavily-live-500",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)
@@ -204,7 +204,7 @@ async def test_execute_trial_replay_hit(db: AsyncSession):
     vendor = Vendor(
         id="tavily-replay-hit",
         enabled=True,
-        budget_calls=1000,
+        credits_per_call=1, budget_credits=1000,
         budget_period="monthly",
     )
     db.add(vendor)

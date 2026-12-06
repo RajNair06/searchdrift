@@ -59,11 +59,12 @@ async def test_gold_set_positive_version(db: AsyncSession):
 
 
 async def test_vendor_budget_non_negative(db: AsyncSession):
-    """Vendor budget_calls must be >= 0 (enforced by CHECK constraint)."""
+    """Vendor budget_credits must be >= 0 (enforced by CHECK constraint)."""
     v = Vendor(
         id="test-vendor",
         enabled=True,
-        budget_calls=-1,
+        credits_per_call=1,
+        budget_credits=-1,
         budget_period="monthly",
     )
     db.add(v)
@@ -80,8 +81,8 @@ async def test_vendor_budget_period_valid(db: AsyncSession):
     with pytest.raises(IntegrityError, match="ck_vendors_budget_period"):
         await db.execute(
             text(
-                "INSERT INTO vendors (id, enabled, budget_calls, budget_period) "
-                "VALUES ('test-vendor', true, 100, 'weekly')"
+                "INSERT INTO vendors (id, enabled, credits_per_call, budget_credits, "
+                "budget_period) VALUES ('test-vendor', true, 1, 100, 'weekly')"
             )
         )
 
@@ -135,7 +136,13 @@ async def test_trial_success_requires_cassette(db: AsyncSession):
     db.add(q)
     await db.flush()
 
-    v = Vendor(id="test-vendor", enabled=True, budget_calls=100, budget_period="monthly")
+    v = Vendor(
+        id="test-vendor",
+        enabled=True,
+        credits_per_call=1,
+        budget_credits=100,
+        budget_period="monthly",
+    )
     db.add(v)
     await db.flush()
 

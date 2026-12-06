@@ -16,8 +16,12 @@ dependencies = [
     "pyyaml>=6.0.4",
     "redis>=5.2",
     "sqlalchemy[asyncio]>=2.1.9",
+    "typer>=0.29.3",
     "uvicorn[standard]>=0.54.0",
 ]
+
+[project.scripts]
+searchdrift = "searchdrift.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.11.1,<0.12.0"]

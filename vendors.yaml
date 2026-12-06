@@ -1,0 +1,44 @@
+# The search vendors YOU benchmark, and what they cost YOU.
+#
+# Every field is required: a vendor without a cost or budget fails to load,
+# before anything touches the database. Loaded and validated by
+# src/searchdrift/vendor_config.py; written into the vendor rows by
+#   searchdrift vendors sync            (benchmark runs it for you first)
+#
+# The file is the desired state: sync makes the vendor rows match it.
+# Vendors missing here get disabled (never deleted: old runs point at them).
+# API keys stay in .env (<ID>_API_KEY), never here: this file is committed.
+#
+# cost.credits_per_call  what one search costs in the vendor's OWN unit.
+#                        The ledger reserves this much before every live call.
+# cost.usd_per_call      list price of one search in US dollars. Not billing:
+#                        it makes vendors comparable ($ per query, $ per correct
+#                        answer) and is what an API caller's max_usd is checked against.
+# budget.credits         your own cap, in the same unit as credits_per_call.
+# budget.period          monthly (resets on the 1st, UTC) | total (one-time grant)
+# rate_limit_per_min     shared by every worker. Keep rate + rate // 10 at or
+#                        below your plan's real limit (the limiter can burst).
+#
+# Numbers below: free plans, checked 2026-11-27/30. usd_per_call values are
+# pay-as-you-go list prices: VERIFY against your own plan before relying on them.
+
+vendors:
+  - id: tavily
+    cost: {credits_per_call: 1, usd_per_call: 0.008}
+    budget: {credits: 1000, period: monthly}   # free: 1,000 credits/month
+    rate_limit_per_min: 60                     # plan: 100/min
+
+  - id: exa
+    cost: {credits_per_call: 1, usd_per_call: 0.007}  # credit = one `auto` search
+    budget: {credits: 1200, period: monthly}   # free: $10/month ≈ 1,428 searches
+    rate_limit_per_min: 300                    # plan: 10/s
+
+  - id: serper
+    cost: {credits_per_call: 1, usd_per_call: 0.001}
+    budget: {credits: 2500, period: total}     # free: 2,500 credits, one-time
+    rate_limit_per_min: 120                    # not published: cautious
+
+  - id: firecrawl
+    cost: {credits_per_call: 2, usd_per_call: 0.0107}  # search = 2 credits
+    budget: {credits: 800, period: monthly}    # free: 1,000 credits/month
+    rate_limit_per_min: 8                      # plan: 10/min

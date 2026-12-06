@@ -191,3 +191,4 @@ def comparison_text(result: ScoreComparison, a_name: str, b_name: str) -> str:
             f"  {key} / {vendor} / repeat {rep}" for key, vendor, rep in result.different[:20]
         ]
     return "\n".join(lines)
+    

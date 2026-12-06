@@ -212,3 +212,14 @@ reservations, and you'll learn *why* Postgres's default isolation level
 | `attempt`, automatic reaping of stuck `reserved` entries | Week 3 |
 | LLM token/cost accounting | Week 4, in **LLMCall** (LLMs are free-tier, rate-limited, not credit-capped) |
 | Budget per phase / per run | Only if one vendor-wide cap proves too coarse |
+
+## Change log
+
+- **2026-12-06: entries count credits, not calls.** New column `credits`
+  (INTEGER > 0): what this entry reserved, copied from
+  `vendor.credits_per_call` at reservation time. It is a snapshot, not
+  derived data: the vendor's price can change later, and what was reserved
+  then must not change with it. `credits_used()` is now `SUM(credits)` and a
+  reservation is refused when `used + credits_per_call > budget_credits`.
+  Old entries were backfilled with their vendor's price (Firecrawl 2).
+  Migration `a7b8c9d0e1f2`.

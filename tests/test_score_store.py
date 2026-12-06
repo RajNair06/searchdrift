@@ -31,7 +31,9 @@ TAVILY_BODY = {
 async def _make_run(db, version):
     """GoldSet → Question → Run, plus the tavily vendor row if missing."""
     if await db.get(Vendor, "tavily") is None:
-        db.add(Vendor(id="tavily", budget_calls=1000, budget_period="monthly"))
+        db.add(
+            Vendor(id="tavily", credits_per_call=1, budget_credits=1000, budget_period="monthly")
+        )
     gold_set = GoldSet(version=version, description="score test", status="draft")
     db.add(gold_set)
     await db.flush()

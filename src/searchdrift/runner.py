@@ -29,7 +29,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift.cassette import ExecuteResult, execute_trial
 from searchdrift.client import VendorClient
-from searchdrift.config import Settings
 from searchdrift.enums import ErrorKind, GoldSetStatus, RunMode, RunStatus, TrialStatus
 from searchdrift.ledger import (
     BudgetExceededError,
@@ -48,26 +47,6 @@ from searchdrift.vendors.types import VendorAdapter
 # Exceptions a parser raises on a response shape it doesn't understand
 # (a missing key, a null where a list was expected, invalid JSON).
 PARSE_ERRORS = (KeyError, TypeError, ValueError, AttributeError)
-
-
-async def apply_vendor_settings(db: AsyncSession, settings: Settings) -> dict[str, dict]:
-    """Copy each vendor's operator settings (.env) into its vendor row:
-    rate limit, budget cap and budget period.
-
-    .env is where the OPERATOR sets these (they depend on their plan); the
-    vendor row is the copy every worker reads before each call, so all
-    workers share one value, read under the same lock as the ledger count.
-    Call this before a live run; the caller commits. A vendor with no
-    settings keeps the values already in its row. Returns what was applied.
-    """
-    applied = {}
-    for vendor in await db.scalars(select(Vendor)):
-        values = settings.vendor_settings(vendor.id)
-        if values is not None:
-            for column, value in values.items():
-                setattr(vendor, column, value)
-            applied[vendor.id] = values
-    return applied
 
 
 class RunError(Exception):
@@ -130,6 +109,7 @@ async def create_run(
     gold_set_id: uuid.UUID,
     config: RunConfig,
     code_version: str | None = None,
+    idempotency_key: str | None = None,
 ) -> Run:
     """Validate, then insert one pending Run and ALL its Trials (Run.md §8).
 
@@ -138,8 +118,9 @@ async def create_run(
 
     Raises:
         RunError: gold set missing or not frozen, vendor unknown/disabled/
-            without adapter, replay source run missing, live run that needs
-            more credits than a vendor has left.
+            without adapter, replay source run missing, live run on a vendor
+            with no cost (never synced from vendors.yaml), live run that
+            needs more credits than a vendor has left.
     """
     gold_set = await db.get(GoldSet, gold_set_id)
     if gold_set is None:
@@ -178,20 +159,28 @@ async def create_run(
         # Fail fast instead of running out halfway (Run.md §8 step 4). Only a
         # pre-check: two runs created together can both pass it. The real
         # guarantee is reserve_credit, under a lock, before every call.
-        needed = len(question_ids) * config.repeats
+        calls = len(question_ids) * config.repeats
         for vendor_id in config.vendors:
             vendor = vendors[vendor_id]
-            left = vendor.budget_calls - await credits_used(db, vendor)
+            if vendor.usd_per_call is None:
+                raise RunError(
+                    f"Vendor {vendor_id!r} has no cost: add it to vendors.yaml "
+                    f"and run `searchdrift vendors sync`"
+                )
+            needed = calls * vendor.credits_per_call
+            left = vendor.budget_credits - await credits_used(db, vendor)
             if needed > left:
                 raise RunError(
-                    f"Vendor {vendor_id!r} needs {needed} calls but has {left} left "
-                    f"(budget {vendor.budget_calls}, {vendor.budget_period})"
+                    f"Vendor {vendor_id!r} needs {needed} credits ({calls} calls × "
+                    f"{vendor.credits_per_call}) but has {left} left "
+                    f"(budget {vendor.budget_credits}, {vendor.budget_period})"
                 )
 
     run = Run(
         gold_set_id=gold_set_id,
         config=config.model_dump(mode="json"),  # mode="json": UUID → str for JSONB
         code_version=code_version or get_code_version(),
+        idempotency_key=idempotency_key,
     )
     db.add(run)
     await db.flush()  # run.id is needed by the trials

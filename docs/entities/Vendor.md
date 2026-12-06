@@ -306,3 +306,18 @@ plain field edits, reversible, with no side effects.
     change cost and results silently and look like drift. Exa now sends
     `"type": "auto"`, Tavily `"search_depth": "basic"`. This changes their
     cassette keys (no baseline exists yet, so nothing is lost).
+- **2026-12-06: vendors.yaml + compulsory cost (user decision).** Vendor
+  settings moved out of `.env`/`config.py` into a committed `vendors.yaml`
+  (`src/searchdrift/vendor_config.py`): every field required, validated
+  before any DB write. New columns: `credits_per_call` (INTEGER > 0, NOT
+  NULL: what one call costs in the vendor's unit; the ledger reserves it) and
+  `usd_per_call` (NUMERIC(10,6) ≥ 0: list price, for cross-vendor $ per query
+  and the API's `max_usd` guard; NULL only on rows never synced, and a live
+  run refuses them). `budget_calls` → `budget_credits` (same unit as
+  `credits_per_call`), so Firecrawl is `2` per call and `800` credits instead
+  of the hidden "400 calls". Rows are written by `searchdrift vendors sync`:
+  listed vendors are created/updated and enabled, unlisted ones disabled
+  (never deleted). The kill switch (`searchdrift vendors disable ID`) lasts
+  until the next sync. Retired: `Settings.<vendor>_rate_limit_per_min /
+  _budget_calls / _budget_period`, `runner.apply_vendor_settings()`, the
+  `VENDOR_COST` dict in the old `run_live.py`. Migration `a7b8c9d0e1f2`.

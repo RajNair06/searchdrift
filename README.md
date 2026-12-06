@@ -54,6 +54,30 @@ SearchDrift does.
 - **Provenance on every run:** gold-set version, prompt version, model versions,
   full config, code version.
 
+## Quick start
+
+```bash
+docker compose up -d                  # Postgres + Redis
+cp .env.example .env                  # add your vendor API keys
+uv sync && uv run alembic upgrade head
+
+# vendors.yaml: the vendors you use, what one call costs (credits + USD),
+# your budget and rate limit. Every field is required.
+uv run searchdrift vendors sync
+uv run searchdrift goldset load goldsets/v1.yaml --freeze
+
+uv run searchdrift run estimate --vendors tavily,exa      # spends nothing
+uv run searchdrift benchmark --vendors tavily,exa         # asks before spending
+uv run searchdrift run replay RUN_ID                      # free: from the recordings
+uv run searchdrift --help
+```
+
+API (`uv run uvicorn searchdrift.api.app:app`, docs at `/docs`): `GET /goldsets`,
+`GET /vendors`, `POST /runs/estimate`, `POST /runs` (needs `max_usd`; optional
+`Idempotency-Key` header; creates the run, a worker executes it:
+`searchdrift run execute RUN_ID`), `GET /runs/{id}`, `/runs/{id}/report`,
+`/runs/{a}/compare/{b}`.
+
 ## Stack
 
 Python 3.12 · FastAPI · SQLAlchemy 2.0 (async) · asyncpg · Alembic · PostgreSQL ·

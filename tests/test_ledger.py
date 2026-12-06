@@ -16,15 +16,22 @@ import pytest
 from searchdrift.ledger import (
     BudgetExceededError,
     VendorDisabledError,
+    credits_used,
     reserve_credit,
     settle_credit,
 )
 from searchdrift.models import GoldSet, LedgerEntry, Question, Run, Trial, Vendor
 
 
-async def _create_vendor(db, vendor_id, budget=10, period="monthly"):
+async def _create_vendor(db, vendor_id, budget=10, period="monthly", credits_per_call=1):
     """Create a test vendor. Call once per test."""
-    vendor = Vendor(id=vendor_id, enabled=True, budget_calls=budget, budget_period=period)
+    vendor = Vendor(
+        id=vendor_id,
+        enabled=True,
+        credits_per_call=credits_per_call,
+        budget_credits=budget,
+        budget_period=period,
+    )
     db.add(vendor)
     await db.flush()
     return vendor
@@ -142,6 +149,40 @@ async def test_reserve_credit_at_budget(db):
         await reserve_credit(db, vendor_id, trial3.id)
 
     assert "2/2" in str(exc_info.value)
+
+
+@pytest.mark.asyncio
+async def test_two_credit_vendor_reserves_two_per_call(db):
+    """Firecrawl-style pricing: each call reserves credits_per_call, and the
+    budget check refuses a call whose credits don't fit (3 left, 2 needed: ok;
+    1 left, 2 needed: refused, even though 1 > 0)."""
+    vendor_id = "test-two-credit"
+    vendor = await _create_vendor(db, vendor_id, budget=5, credits_per_call=2)
+
+    for i in range(2):
+        trial = await _create_trial(db, vendor_id, gold_set_version=90030 + i, question_key="q")
+        entry = await reserve_credit(db, vendor_id, trial.id)
+        assert entry.credits == 2
+    assert await credits_used(db, vendor) == 4
+
+    trial = await _create_trial(db, vendor_id, gold_set_version=90032, question_key="q")
+    with pytest.raises(BudgetExceededError, match="4/5 credits used, a call needs 2"):
+        await reserve_credit(db, vendor_id, trial.id)
+
+
+@pytest.mark.asyncio
+async def test_price_change_does_not_rewrite_past_reservations(db):
+    """The entry stores the credits it reserved: raising the vendor's price
+    later doesn't change what was already spent."""
+    vendor_id = "test-price-change"
+    vendor = await _create_vendor(db, vendor_id, budget=100, credits_per_call=1)
+    trial = await _create_trial(db, vendor_id, gold_set_version=90040, question_key="q")
+    await reserve_credit(db, vendor_id, trial.id)
+
+    vendor.credits_per_call = 3
+    await db.flush()
+
+    assert await credits_used(db, vendor) == 1
 
 
 @pytest.mark.asyncio
@@ -310,7 +351,11 @@ async def test_concurrent_budget_check():
     trial_ids = []
     async with sessionmaker() as setup_session:
         vendor = Vendor(
-            id=vendor_id, enabled=True, budget_calls=10, budget_period="monthly"
+            id=vendor_id,
+            enabled=True,
+            credits_per_call=1,
+            budget_credits=10,
+            budget_period="monthly",
         )
         setup_session.add(vendor)
         await setup_session.flush()

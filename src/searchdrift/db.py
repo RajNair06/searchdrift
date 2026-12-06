@@ -6,6 +6,7 @@ authentication on every request.
 """
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -40,6 +41,21 @@ def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker:
     # expire_on_commit=False: objects stay readable after commit without
     # another round trip to the database (important in async code).
     return async_sessionmaker(engine, expire_on_commit=False)
+
+
+@asynccontextmanager
+async def open_database(database_url: str) -> AsyncIterator[async_sessionmaker]:
+    """Engine + session factory for one process that isn't the API (the CLI).
+
+    The API builds the same pair in its lifespan; the CLI used to borrow that
+    lifespan, which tied a command-line tool to the web app's startup code.
+    The pool is closed on exit, even after an error.
+    """
+    engine = make_engine(database_url)
+    try:
+        yield make_sessionmaker(engine)
+    finally:
+        await engine.dispose()
 
 
 async def get_db(request: Request) -> AsyncIterator[AsyncSession]:

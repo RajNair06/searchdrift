@@ -179,19 +179,18 @@ See `PROGRESS.md` (local, gitignored) for the current position and session log.
   `score_trial()`/`score_run()` done with P/R/F1 (chunk 5; rank metrics deferred,
   Score.md §9). Chunk 6 done: GoldSet v1 = 100 questions
   (`goldsets/v1.yaml`), validated (`gold.py`), synced and **frozen** (`gold_store.py`,
-  `scripts/load_gold_set.py`). Fixed-value columns use StrEnums (`enums.py`) +
+  `searchdrift goldset load`). Fixed-value columns use StrEnums (`enums.py`) +
   DB CHECKs. Chunks 7–8 done: `runner.py` (`create_run`, `execute_run` replay +
   live; live trial = reserve+commit → HTTP with no txn → record+settle+commit →
   score). Vendor rows come from migration `e5f6a7b8c9d0`; the DB owns
   `enabled`/budgets, checked on every live call. Chunk 9 done: Redis
   token-bucket limiter (`ratelimit.py`, Lua, per-vendor `rate_limit_per_min`
   in the DB, waited on after T1 commits). Chunk 10 built (`report.py`,
-  `scripts/run_live.py`: estimate → "yes" → live → report → replay → exact
+  `run_live.py`, now `searchdrift benchmark`: estimate → "yes" → live → report → replay → exact
   compare) done: first live run on v1 (4 vendors × 100), replay identical;
   Serper parser fixed for results without `snippet` and re-graded by replay.
-  Week 2 build complete. Rate limits and budgets now set per operator via `.env`
-  (`<VENDOR>_RATE_LIMIT_PER_MIN`, `_BUDGET_CALLS`, `_BUDGET_PERIOD`; copied into
-  vendor rows by `apply_vendor_settings()` before a live run). Next: week 3 (control plane + workers, Postgres queue). Chunk list in `PROGRESS.md`.
+  Week 2 build complete. (Per-vendor `.env` rate/budget settings of 2026-12-02
+  were replaced by `vendors.yaml` on 2026-12-06.) Week 3 started with the pipeline refactor (2026-12-06, built; DB tests pending): `scripts/` replaced by the `searchdrift` CLI (Typer, `cli.py`) + API endpoints, both thin over `pipeline.py`; vendors declared in `vendors.yaml` (`vendor_config.py`, every field required, `searchdrift vendors sync`), cost = `credits_per_call` + `usd_per_call`, budget in credits, ledger entries store `credits`; `POST /runs` creates only (needs `max_usd`, optional `Idempotency-Key`), `searchdrift run execute` runs it. `.env` = secrets + DB/Redis URLs only. Next: the Postgres queue (`searchdrift worker`). Chunk list in `PROGRESS.md`.
 
 ## Docs layout
 

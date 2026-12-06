@@ -36,8 +36,8 @@ async def test_new_row_gets_current_time(db):
     """A new vendor row is stamped with the current transaction time."""
     await db.execute(
         text(
-            "INSERT INTO vendors (id, budget_calls, budget_period) "
-            "VALUES ('ts-default-test', 1, 'total')"
+            "INSERT INTO vendors (id, credits_per_call, budget_credits, budget_period) "
+            "VALUES ('ts-default-test', 1, 1, 'total')"
         )
     )
     result = await db.execute(

@@ -244,7 +244,20 @@ The pre-check just avoids obviously doomed runs.
 | Idea | When |
 |---|---|
 | `cancelled` status, cancel endpoint | Week 3 |
-| `Idempotency-Key` on `POST /runs` | Week 3 |
+| ~~`Idempotency-Key` on `POST /runs`~~ | Built 2026-12-06 (see change log) |
 | `medium = "agent"`, `prompt_version` | Week 4 |
 | Run name / purpose label ("nightly", "baseline") | Baselines are their own entity (week 5); a label can be added if the run list gets confusing. |
 | Scheduled runs (nightly) | Week 7 |
+
+## Change log
+
+- **2026-12-06: `idempotency_key` + creation through the pipeline.** New
+  column `idempotency_key` (TEXT, NULL, UNIQUE `uq_runs_idempotency_key`):
+  the `Idempotency-Key` header of the `POST /runs` that created the run. The
+  same key and request return the same run (200); the same key with another
+  request is a 409. A lookup is the fast path; the UNIQUE constraint is the
+  guarantee when two requests race. `POST /runs` also requires `max_usd`
+  (409 if the estimate is above it). Runs are created by
+  `pipeline.create_live_run()` (API and `searchdrift benchmark`) and
+  executed by `searchdrift run execute` until week 3's worker. Migration
+  `a7b8c9d0e1f2`.
