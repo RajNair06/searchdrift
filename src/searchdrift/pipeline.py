@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from searchdrift.client import open_vendor_clients
 from searchdrift.config import Settings
@@ -31,7 +31,15 @@ from searchdrift.ledger import credits_used
 from searchdrift.models import GoldSet, Question, Run, Vendor
 from searchdrift.ratelimit import RateLimiter, bucket_shape
 from searchdrift.report import ScoreComparison, compare_scores
-from searchdrift.runner import RunConfig, RunError, create_run, execute_run, replay_run
+from searchdrift.runner import (
+    RunConfig,
+    RunError,
+    check_limiter,
+    create_run,
+    execute_run,
+    replay_run,
+    run_worker,
+)
 from searchdrift.runner import trial_counts as _trial_counts
 from searchdrift.vendor_config import SyncResult, load_vendor_file, sync_vendors
 
@@ -247,8 +255,8 @@ async def create_live_run(
 ) -> tuple[Run, bool]:
     """Create a pending live run + its trials. Returns (run, created).
 
-    Executes nothing: a worker does that (`searchdrift run execute`, week 3:
-    `searchdrift worker`). The caller commits.
+    Executes nothing: a worker does that (`searchdrift worker`, or
+    `searchdrift run execute` for one run). The caller commits.
 
     max_usd: refuse if the estimate is above it. The API's stand-in for the
     CLI's "type yes": HTTP can't ask a question, so the caller states its
@@ -305,7 +313,7 @@ def _same_request_or_conflict(run: Run, gold_set: GoldSet, config: RunConfig) ->
 
 
 async def execute(db: AsyncSession, run_id: uuid.UUID, settings: Settings) -> Counter:
-    """Execute a pending run: the worker's job. Commits per trial.
+    """Work on one run until it is finished (or resume it). Commits per trial.
 
     Live: opens one HTTP client per vendor and the shared Redis rate limiter
     for the run's lifetime. Replay: no network at all.
@@ -321,6 +329,24 @@ async def execute(db: AsyncSession, run_id: uuid.UUID, settings: Settings) -> Co
     try:
         async with open_vendor_clients(config.vendors, settings) as clients:
             return await execute_run(db, run_id, clients=clients, limiter=RateLimiter(redis))
+    finally:
+        await redis.aclose()
+
+
+async def work(
+    sessions: async_sessionmaker, settings: Settings, worker_id: str, vendor_ids: list[str]
+) -> None:
+    """The worker process: take trials from any open run until cancelled.
+
+    The HTTP clients stay open for the worker's whole life, so every run
+    reuses the same warm connections.
+    """
+    redis = Redis.from_url(settings.redis_url)
+    try:
+        limiter = RateLimiter(redis)
+        await check_limiter(limiter)  # fail at startup, not on the first paid trial
+        async with open_vendor_clients(vendor_ids, settings) as clients, sessions() as db:
+            await run_worker(db, worker_id, clients, limiter)
     finally:
         await redis.aclose()
 

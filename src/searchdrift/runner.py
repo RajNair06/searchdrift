@@ -2,21 +2,29 @@
 
 Rules: docs/entities/Run.md, Trial.md, Score.md §6.
 
-Two entry points, two transaction styles:
 - create_run():  validates, inserts the Run + all Trials. The CALLER commits,
   so the run and its trials appear together or not at all (Run.md §8).
-- execute_run(): the runner loop. It COMMITS ITSELF, per trial, so a
-  crash at trial 301 keeps trials 1-300 (Trial.md §2).
+- work_once():   claim ONE trial from the queue, execute it, score it. Commits
+  itself, so a crash loses at most the trial in progress.
+- execute_run(): work_once() until one run is finished (`run execute`).
+- run_worker():  work_once() forever, on any open run (`searchdrift worker`).
+
+Any number of processes may do this at the same time, on the same run.
 
 One live trial = three short transactions, never one held across the network:
   T1  claim the trial + reserve a credit (vendor row locked)  → commit
-      wait for a rate-limit token (Redis), then the HTTP call  (NO transaction)
-  T2  record cassette + settle the credit + final status       → commit
+      wait for a rate-limit token (Redis), then the HTTP call  (NO transaction;
+      a heartbeat renews the lease meanwhile)
+  T2  record cassette + final status (if the lease is still ours) + settle → commit
   T3  score                                                    → commit
-A replay trial is T1+T2 in one transaction (no ledger, no network), then T3.
+A replay trial skips the ledger, the limiter and the network.
 """
 
+import asyncio
 import json
+import logging
+import os
+import socket
 import subprocess
 import uuid
 from collections import Counter
@@ -24,8 +32,8 @@ from collections.abc import Mapping
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import Row, func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from searchdrift.cassette import ExecuteResult, execute_trial
 from searchdrift.client import VendorClient
@@ -34,15 +42,32 @@ from searchdrift.ledger import (
     BudgetExceededError,
     VendorDisabledError,
     credits_used,
+    mark_uncertain,
     reserve_credit,
     settle_credit,
     settlement_state,
 )
-from searchdrift.models import GoldSet, Question, Run, Trial, Vendor
+from searchdrift.models import GoldSet, Question, Run, Score, Trial, Vendor
 from searchdrift.ratelimit import RateLimiter
-from searchdrift.score_store import score_trial
+from searchdrift.score_store import score_run, score_trial
+from searchdrift.trial_queue import (
+    Claim,
+    claim_trial,
+    finish_trial,
+    heartbeat,
+    reclaim_expired,
+    renew_lease,
+)
 from searchdrift.vendors import get_adapter
 from searchdrift.vendors.types import VendorAdapter
+
+log = logging.getLogger(__name__)
+
+# How long an idle worker waits before it looks at the queue again.
+POLL_SECONDS = 1.0
+
+OPEN_TRIALS = (TrialStatus.PENDING, TrialStatus.RUNNING)
+OPEN_RUNS = (RunStatus.PENDING, RunStatus.RUNNING)
 
 # Exceptions a parser raises on a response shape it doesn't understand
 # (a missing key, a null where a list was expected, invalid JSON).
@@ -55,7 +80,7 @@ class RunError(Exception):
 
 class _RunAborted(Exception):
     """An expected run-level stop (budget used up, kill switch). Not a bug:
-    execute_run records it on the run and returns instead of re-raising."""
+    work_once records it on the run and returns instead of re-raising."""
 
 
 class RunConfig(BaseModel):
@@ -197,7 +222,7 @@ async def create_run(
 
 
 # ---------------------------------------------------------------------------
-# execute_run
+# Executing: execute_run / run_worker → work_once → _run_trial
 # ---------------------------------------------------------------------------
 
 
@@ -207,11 +232,13 @@ async def execute_run(
     clients: Mapping[str, VendorClient] | None = None,
     limiter: RateLimiter | None = None,
 ) -> Counter[TrialStatus]:
-    """Execute and score every pending trial of a run. Returns trial counts by status.
+    """Work on one run until it is finished. Returns trial counts by status.
+
+    A run that a crashed process left half done is resumed. Other workers may
+    work on the same run meanwhile; this waits for their trials too.
 
     `clients` (live mode only): one open VendorClient per vendor of the run.
-    The caller owns their lifetime (see client.open_vendor_clients), so a
-    long-lived worker can reuse warm connections across many runs.
+    The caller owns their lifetime (see client.open_vendor_clients).
     `limiter` (live mode only): the shared Redis rate limiter. Every live call
     waits for a token from its vendor's bucket first.
 
@@ -223,147 +250,246 @@ async def execute_run(
     - An unexpected exception (our bug): same marking, then re-raised.
 
     Raises:
-        RunError: the run doesn't exist, isn't pending, or a live run is
+        RunError: the run doesn't exist, is already finished, or a live run is
             missing a client for one of its vendors or the rate limiter.
     """
     run = await db.get(Run, run_id)
     if run is None:
         raise RunError(f"Run {run_id} not found")
+    if run.status not in OPEN_RUNS:
+        raise RunError(f"Run {run_id} is already finished (status: {run.status})")
     config = RunConfig.model_validate(run.config)
-    live = config.mode is RunMode.LIVE
-    if live:
+    if config.mode is RunMode.LIVE:
+        # Checked before anything is claimed: nothing changes on failure.
         missing = [v for v in config.vendors if v not in (clients or {})]
         if missing:
-            # Checked before the run is claimed: nothing changes on failure.
             raise RunError(f"Live run needs a client for: {', '.join(missing)}")
-        if limiter is None:
-            raise RunError("Live run needs a rate limiter")
-        try:
-            await limiter.ping()
-        except Exception as exc:
-            raise RunError(f"Rate limiter unreachable: {exc}") from exc
+        await check_limiter(limiter)
+    await db.commit()  # end the read transaction
 
-    # Guarded update: pending → running only if nobody started it already.
-    claimed = await db.execute(
-        update(Run)
-        .where(Run.id == run_id, Run.status == RunStatus.PENDING)
-        .values(status=RunStatus.RUNNING, started_at=func.now())
-    )
-    if claimed.rowcount != 1:
-        raise RunError(f"Run {run_id} is not pending (status: {run.status})")
+    worker_id = new_worker_id()
+    while True:
+        if await work_once(db, worker_id, clients, limiter, run_id):
+            continue
+        status = await db.scalar(select(Run.status).where(Run.id == run_id))
+        await db.commit()
+        if status not in OPEN_RUNS:
+            return await trial_counts(db, run_id)
+        # Nothing to claim, but the run is open: another worker holds the last
+        # trials. Wait until they finish, or until their leases expire.
+        await asyncio.sleep(POLL_SECONDS)
+
+
+async def run_worker(
+    db: AsyncSession,
+    worker_id: str,
+    clients: Mapping[str, VendorClient],
+    limiter: RateLimiter,
+) -> None:
+    """Take trials from any open run, forever. Stop it by cancelling it.
+
+    A bug fails the run it happened in, not the worker: other runs go on.
+    """
+    while True:
+        try:
+            worked = await work_once(db, worker_id, clients, limiter)
+        except Exception:
+            log.exception("trial crashed; its run is marked failed")
+            # If the database itself is gone, marking the run failed as well,
+            # and this probe ends the worker: its lease expires and another
+            # worker takes the trial over.
+            await db.rollback()
+            await db.execute(select(1))
+            await db.commit()
+            await asyncio.sleep(POLL_SECONDS)  # never a hot loop of errors
+            continue
+        if not worked:
+            # Polling: simple, and 1 cheap query per second is nothing for
+            # Postgres. LISTEN/NOTIFY would save up to 1 s of waiting per run.
+            await asyncio.sleep(POLL_SECONDS)
+
+
+def new_worker_id() -> str:
+    """Who holds a lease. Host and pid are for people reading the table; the
+    random part makes it unique (pids are reused, containers often get pid 1)."""
+    return f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
+
+
+async def check_limiter(limiter: RateLimiter | None) -> None:
+    """Raise RunError if live calls couldn't be rate limited."""
+    if limiter is None:
+        raise RunError("Live run needs a rate limiter")
+    try:
+        await limiter.ping()
+    except Exception as exc:
+        raise RunError(f"Rate limiter unreachable: {exc}") from exc
+
+
+async def work_once(
+    db: AsyncSession,
+    worker_id: str,
+    clients: Mapping[str, VendorClient] | None,
+    limiter: RateLimiter | None,
+    run_id: uuid.UUID | None = None,
+) -> bool:
+    """One step: reclaim dead workers' trials, then claim and do one trial.
+
+    Returns False if there was nothing to claim. Commits itself.
+    """
+    await reclaim_expired(db, run_id)
     await db.commit()
 
-    # Everything the loop needs, in ONE query (no per-trial SELECT for the text).
-    work = (
-        await db.execute(
-            select(Trial.id, Trial.vendor_id, Trial.repeat_index, Question.text)
-            .join(Question, Question.id == Trial.question_id)
-            .where(Trial.run_id == run_id, Trial.status == TrialStatus.PENDING)
-            .order_by(Question.key, Trial.vendor_id, Trial.repeat_index)
-        )
-    ).all()
-
+    claim = await claim_trial(db, worker_id, run_id)
+    if claim is None:
+        await db.commit()
+        # Usually a no-op. It matters when a worker died after the last trial
+        # of a run but before closing the run.
+        await _finish_runs(db, run_id)
+        return False
     try:
-        for item in work:
-            client = clients[item.vendor_id] if live else None
-            await _run_trial(db, item, config, client, limiter)
+        await _run_trial(db, claim, clients, limiter)
     except _RunAborted as exc:
         await db.rollback()  # undo the claim of the trial that couldn't reserve
-        await _fail_run(db, run_id, str(exc))
+        await _fail_run(db, claim.run_id, str(exc))
         await db.commit()
-        return await trial_counts(db, run_id)
+        return True
     except Exception as exc:
         await db.rollback()  # drop the uncommitted part of the current trial
-        await _fail_run(db, run_id, f"{type(exc).__name__}: {exc}")
+        error = f"{type(exc).__name__}: {exc}"
+        # Our trial may still be leased to us. Close it now instead of leaving
+        # it to expire. (No-op if its result was already committed.)
+        if await finish_trial(db, claim, TrialStatus.FAILED, ErrorKind.INTERNAL, error):
+            await mark_uncertain(db, claim.trial_id, claim.attempt)
+        await _fail_run(db, claim.run_id, error)
         await db.commit()
         raise
-
-    await db.execute(
-        update(Run)
-        .where(Run.id == run_id)
-        .values(status=RunStatus.COMPLETED, finished_at=func.now())
-    )
-    await db.commit()
-    return await trial_counts(db, run_id)
+    await _finish_runs(db, claim.run_id)
+    return True
 
 
 async def _run_trial(
     db: AsyncSession,
-    item: Row,
-    config: RunConfig,
-    client: VendorClient | None,
+    claim: Claim,
+    clients: Mapping[str, VendorClient] | None,
     limiter: RateLimiter | None,
 ) -> None:
-    """One trial: claim (+ reserve) → call → record (+ settle) → score.
+    """One claimed trial: (reserve →) call → record (+ settle) → score.
 
-    Commits itself (see the module docstring for the transaction layout).
+    Enters with T1 open (the claim, uncommitted) and commits itself.
     """
-    live = client is not None
-
-    # Claim: pending → running, guarded. The UPDATE also row-locks the trial
-    # until commit, so a second runner would wait, then update 0 rows.
-    claimed = await db.execute(
-        update(Trial)
-        .where(Trial.id == item.id, Trial.status == TrialStatus.PENDING)
-        .values(status=TrialStatus.RUNNING)
-    )
-    if claimed.rowcount != 1:
-        await db.commit()
-        return  # someone else owns it
-
+    config = RunConfig.model_validate(claim.run_config)
+    live = config.mode is RunMode.LIVE
+    client = None
     if live:
+        missing = [v for v in config.vendors if v not in (clients or {})]
+        if missing:
+            # All the run's vendors, not just this trial's: stop before the
+            # first credit is spent, not halfway through the run.
+            raise _RunAborted(f"This worker has no API key for: {', '.join(missing)}")
+        client = clients[claim.vendor_id]
         try:
             # Locks the vendor row and reads enabled + budget NOW, so a kill
             # switch or budget change made mid-run applies to this very call.
-            await reserve_credit(db, item.vendor_id, item.id)
+            await reserve_credit(db, claim.vendor_id, claim.trial_id, claim.attempt)
         except (BudgetExceededError, VendorDisabledError) as exc:
             raise _RunAborted(str(exc)) from exc
         # reserve_credit just re-read the vendor row, so this is fresh too.
-        per_minute = (await db.get(Vendor, item.vendor_id)).rate_limit_per_min
-        # T1 ends: the reservation is on the books BEFORE the call (a crash
-        # during the call leaves it counted), and the vendor lock is released
-        # so other runners can reserve while we wait on the network.
-        await db.commit()
-        # Shared across all workers; may sleep (Firecrawl: 1 call / 7.5 s).
-        await limiter.acquire(item.vendor_id, per_minute)
+        per_minute = (await db.get(Vendor, claim.vendor_id)).rate_limit_per_min
+    # T1 ends: claim and reservation are on the books together, BEFORE the call
+    # (a crash during the call leaves both behind, for reclaim_expired), and
+    # the vendor lock is released so other workers can reserve meanwhile.
+    await db.commit()
 
-    adapter = get_adapter(item.vendor_id)
-    # Live: the HTTP call inside runs with no transaction open. The first DB
-    # write after it (recording the cassette) begins T2.
-    result = await execute_trial(
-        db=db,
-        adapter=adapter,
-        question_text=item.text,
-        vendor_id=item.vendor_id,
-        repeat_index=item.repeat_index,
-        k=config.k,
-        client=client,
-        replay_from_run_id=config.replay_from_run_id,
-    )
+    adapter = get_adapter(claim.vendor_id)
+    # db.bind is the engine: the heartbeat opens its own short sessions on it.
+    async with heartbeat(async_sessionmaker(db.bind, expire_on_commit=False), claim):
+        if live:
+            # Shared across all workers; may sleep (Firecrawl: 1 call / 7.5 s).
+            await limiter.acquire(claim.vendor_id, per_minute)
+            # Last check before spending. A process can be frozen for minutes
+            # (laptop asleep) and wake up here with its lease long gone.
+            held = await renew_lease(db, claim)
+            await db.commit()
+            if not held:
+                log.warning("trial %s was reclaimed before its call", claim.trial_id)
+                return
+        # Live: the HTTP call inside runs with no transaction open. The first
+        # DB write after it (recording the cassette) begins T2.
+        result = await execute_trial(
+            db=db,
+            adapter=adapter,
+            question_text=claim.question_text,
+            vendor_id=claim.vendor_id,
+            repeat_index=claim.repeat_index,
+            k=config.k,
+            client=client,
+            replay_from_run_id=config.replay_from_run_id,
+        )
     status, error_kind, error = _outcome(adapter, result)
 
-    if live:
-        await settle_credit(db, item.id, settlement_state(result))
-
-    await db.execute(
-        update(Trial)
-        .where(Trial.id == item.id)
-        .values(
-            status=status,
-            # Kept on failures too (e.g. a 500 body): the evidence of what happened.
-            cassette_id=result.cassette.id if result.cassette else None,
-            error_kind=error_kind,
-            error=error,
-        )
+    written = await finish_trial(
+        db,
+        claim,
+        status,
+        error_kind,
+        error,
+        # Kept on failures too (e.g. a 500 body): the evidence of what happened.
+        cassette_id=result.cassette.id if result.cassette else None,
     )
+    if not written:
+        # Fenced: we were too slow and the trial was given to someone else.
+        # Dropping everything (cassette too) keeps exactly one result per
+        # trial. The credit stays counted: reclaim marked it uncertain.
+        await db.rollback()
+        log.warning("late result for trial %s rejected", claim.trial_id)
+        return
+    if live:
+        await settle_credit(db, claim.trial_id, settlement_state(result), claim.attempt)
     # T2 ends: the outcome, the (paid) response and the settled credit are
     # durable together, before scoring. A scorer bug can then never lose a
     # response we paid for; a missing score can be recomputed (score_run).
     await db.commit()
 
     if status is TrialStatus.SUCCEEDED:
-        await score_trial(db, item.id)
+        await score_trial(db, claim.trial_id)
         await db.commit()  # T3
+
+
+async def _finish_runs(db: AsyncSession, run_id: uuid.UUID | None) -> None:
+    """Close every open run with no open trials left (or just run_id). Commits.
+
+    Every worker checks after every trial, so nobody has to know it was last.
+    The UPDATE is guarded: if two workers get here together, one changes 0 rows.
+    """
+    open_trials = select(Trial.id).where(Trial.run_id == Run.id, Trial.status.in_(OPEN_TRIALS))
+    query = select(Run.id).where(Run.status.in_(OPEN_RUNS), ~open_trials.exists())
+    if run_id is not None:
+        query = query.where(Run.id == run_id)
+    for done_id in (await db.scalars(query)).all():
+        try:
+            unscored = await db.scalar(
+                select(func.count())
+                .select_from(Trial)
+                .outerjoin(Score, Score.trial_id == Trial.id)
+                .where(
+                    Trial.run_id == done_id,
+                    Trial.status == TrialStatus.SUCCEEDED,
+                    Score.id.is_(None),
+                )
+            )
+            if unscored:  # a worker died between T2 and T3
+                await score_run(db, done_id)
+        except Exception as exc:
+            await db.rollback()
+            await _fail_run(db, done_id, f"{type(exc).__name__}: {exc}")
+            await db.commit()
+            raise
+        await db.execute(
+            update(Run)
+            .where(Run.id == done_id, Run.status.in_(OPEN_RUNS))
+            .values(status=RunStatus.COMPLETED, finished_at=func.now())
+        )
+    await db.commit()
 
 
 def _outcome(
@@ -385,16 +511,20 @@ def _outcome(
 
 
 async def _fail_run(db: AsyncSession, run_id: uuid.UUID, error: str) -> None:
-    """Run-level failure: run → failed; unfinished trials → skipped (Trial.md §5)."""
-    await db.execute(
-        update(Run)
-        .where(Run.id == run_id)
-        .values(status=RunStatus.FAILED, error=error, finished_at=func.now())
-    )
+    """Run-level failure: run → failed; unfinished trials → skipped (Trial.md §5).
+
+    Trials other workers are running right now are left to finish: their calls
+    are already paid for. Trials before run: the lock order of trial_queue.py.
+    """
     await db.execute(
         update(Trial)
         .where(Trial.run_id == run_id, Trial.status == TrialStatus.PENDING)
         .values(status=TrialStatus.SKIPPED)
+    )
+    await db.execute(
+        update(Run)
+        .where(Run.id == run_id, Run.status.in_(OPEN_RUNS))  # the first error wins
+        .values(status=RunStatus.FAILED, error=error, finished_at=func.now())
     )
 
 
@@ -418,7 +548,7 @@ async def replay_run(db: AsyncSession, source_run_id: uuid.UUID) -> Run:
     trials pair 1:1 with the source's (report.compare_scores relies on that).
     The source may itself be a replay: its trials point at the same
     cassettes, so replaying it serves the same recorded responses.
-    Zero network, zero credits. Commits (execute_run commits per trial).
+    Zero network, zero credits. Commits (execution commits per trial).
 
     Use it to: prove replay is exact, or re-grade a run after a parser or
     scorer fix (the source's scores are never edited; Score.md).

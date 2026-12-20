@@ -199,3 +199,53 @@ Following the order we build them in week 1:
 5. **Cassette**.
 6. **LedgerEntry** (minimal version).
 7. Week 2+: Score, then the rest as each week needs them.
+
+---
+
+## 9. Product direction (decided 2026-12-07)
+
+SearchDrift is also meant to be used by other people, in two forms:
+
+1. **Public drift index.** Our frozen gold set, run on a schedule against
+   every MVP vendor. A public page shows, per vendor: score ± CI, drift vs.
+   baseline (significant or not), and cost per correct answer.
+   This is the week 7 leaderboard, published every week.
+2. **Open-source CLI, bring your own gold set.** A team writes its own
+   gold-set YAML (same format as `goldsets/v1.yaml`), and the same pipeline
+   (cassettes, ledger, scoring, drift) runs it in CI or on a cron job.
+
+**Target users:** small AI teams whose product quality depends on a search API
+(research agents, competitive intel, due diligence, sales prospecting).
+Not a general LLM-eval platform.
+
+**Rules this adds (no new scope before week 8):**
+- Nothing in the code may assume *our* gold set or *our* vendor budgets.
+  (Already mostly true: gold sets load from YAML, vendors from `vendors.yaml`.)
+- The public numbers must be reproducible from published cassettes and config.
+
+**Decided 2026-12-07:**
+- The public index runs **weekly**, not nightly (credit budget).
+- Gold-set help for teams = a **gold-set template** (annotated YAML) and an
+  **agent skill file** (`SKILL.md`) that guides a coding agent to draft
+  questions + gold answers from a team's real queries, then has a human verify
+  them. No gold-generation feature inside SearchDrift itself.
+
+- **Install path for outside users**, in order of importance:
+  1. **GitHub Actions workflow template** (main path). Weekly `schedule:` live
+     run, report posted, job fails on significant drift. Scheduled runs need
+     a **persistent** `DATABASE_URL` secret: the Actions Postgres service is
+     wiped every job, which would lose the ledger (budgets), baseline and
+     cassettes. Pull-request jobs may use the throwaway service, replay only.
+     Our own weekly public index runs from this same template.
+  2. **`docker compose up`** with a published SearchDrift image + Postgres +
+     Redis, for local use.
+  3. **Redis optional with one worker.** No `REDIS_URL` → in-process token
+     bucket; a Postgres advisory lock stops a second Redis-less worker.
+     N workers need Redis.
+  4. **Bring-your-own Postgres** (Neon, Supabase, any): set `DATABASE_URL`.
+  - Rejected: a SQLite mode (no `FOR UPDATE` / `SKIP LOCKED`, so the queue
+    and ledger would need weaker second copies).
+
+**Open questions (after week 8):**
+- Stale gold answers in user gold sets (fresh questions are post-MVP, §4).
+

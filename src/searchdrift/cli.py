@@ -8,6 +8,7 @@ prints. No logic of its own: the API calls the same functions.
 """
 
 import asyncio
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -26,7 +27,8 @@ from searchdrift.db import open_database
 from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
 from searchdrift.ledger import BudgetExceededError
 from searchdrift.report import compare_scores, comparison_text, report_text
-from searchdrift.runner import RunError, trial_counts
+from searchdrift.runner import RunError, new_worker_id, trial_counts
+from searchdrift.vendors import adapter_ids
 
 app = typer.Typer(no_args_is_help=True, help="Benchmark search APIs against a frozen gold set.")
 goldset_app = typer.Typer(no_args_is_help=True, help="Load, freeze and list gold sets.")
@@ -241,7 +243,7 @@ async def run_estimate(
 @run_app.command("execute")
 @command
 async def run_execute(run_id: uuid.UUID) -> int:
-    """Execute a pending run (e.g. one created by POST /runs). Live runs spend credits."""
+    """Execute one run, or resume one that was interrupted. Live runs spend credits."""
     async with _sessions() as sessionmaker:
         return await _execute_with_progress(sessionmaker, run_id)
 
@@ -324,6 +326,31 @@ async def _show_progress(sessionmaker: async_sessionmaker, run_id: uuid.UUID, to
             counts = await trial_counts(db, run_id)
         done = total - counts.get("pending", 0) - counts.get("running", 0)
         typer.echo(f"  [{time.monotonic() - start:5.0f}s] {done}/{total} trials done")
+
+
+# ---------------------------------------------------------------------------
+# worker
+# ---------------------------------------------------------------------------
+
+
+@app.command()
+@command
+async def worker() -> None:
+    """Execute trials of ANY pending or running run, until Ctrl-C.
+
+    ⚠️ Live runs spend credits. Start as many workers as you like: they share
+    the queue, the budget and the rate limits.
+    """
+    logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per request otherwise
+    settings = get_settings()
+    # Vendors without a key are left out; a live run that needs one is failed
+    # with a clear message before it spends anything.
+    vendor_ids = [v for v in adapter_ids() if settings.has_api_key(v)]
+    worker_id = new_worker_id()
+    typer.echo(f"Worker {worker_id}; API keys for: {', '.join(vendor_ids) or 'none'}")
+    async with _sessions() as sessionmaker:
+        await pipeline.work(sessionmaker, settings, worker_id, vendor_ids)
 
 
 # ---------------------------------------------------------------------------

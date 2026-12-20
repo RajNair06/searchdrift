@@ -55,6 +55,7 @@ SearchDrift hits all three.
 - **Provenance on every run:** gold-set version, prompt version, model version requested vs. observed, and config hash. *(2026-11-22: stored as the full config + code version instead of a hash — see `entities/Run.md`.)*
 - **Observability:** OTel trace per trial. Metrics for queue depth, lease expiries, spend per vendor, p50/p99 latency, and fallback rate.
 - **Public leaderboard page:** per-vendor scores with confidence intervals, a freshness bound, and drift alerts. Deployed, with a nightly run inside the budget.
+  - *Note (2026-12-07): product direction decided — SearchDrift becomes two things: (1) a **public drift index**, the leaderboard published on a schedule with score ± CI, drift vs. baseline and cost per correct answer per vendor; (2) an **open-source CLI where teams bring their own gold set** and run it in CI or on a cron job. Both come from the existing week 7 deliverables; no new weeks. Decided the same day: the public index runs **weekly** (replaces "nightly" above and in week 7); gold-set help = a template + an agent `SKILL.md`. Install path decided too: GitHub Actions template (main path, needs a persistent `DATABASE_URL`), compose + published image, Redis optional with one worker, bring-your-own Postgres; no SQLite mode (see `project.md` §9).*
 - **Stretch goal:** LLM judge as a secondary score, calibrated against about 100 of your own labels and reporting Cohen's kappa. Plus a prompt-injection test suite over vendor results.
 - **After January:** freshness measurement (fresh, time-anchored questions), attribution experiments, the synthetic-question research pipeline (position bias, tool-choice consistency), and statistically gated self-improvement.
 
@@ -93,6 +94,7 @@ SearchDrift hits all three.
 - **Reading:** DDIA ch. 5–9, the Raft visualization (raft.github.io), Kleppmann's "How to do distributed locking". Read how libraries like river and pgmq implement Postgres queues.
 - *Note (2026-12-06): week 3 starts by turning the scripts into a `searchdrift` CLI (Typer) + API over one shared core, with vendors declared in `vendors.yaml` (cost per call compulsory: credits for the budget, USD for comparison). The API only creates runs; workers execute them.*
 - **Build:** split into a control-plane API plus N workers. Postgres queue with SKIP LOCKED, leases and heartbeats, reclaiming expired leases, idempotent trial execution (unique constraints plus cassettes), and graceful shutdown.
+- *Note (2026-12-07): Chunk B also makes Redis optional with one worker (in-process limiter + a Postgres advisory lock that stops a second Redis-less worker), for the open-source CLI.*
 - **Deliverable:** a chaos test. Kill workers at random mid-run: every trial ends up with exactly one result, and the ledger is never double-charged. Write blog post #1, e.g. "A crash-safe job queue on Postgres, and the bugs I hit".
 
 ### Week 4 — Applied LLM engineering + the LLM router
@@ -138,4 +140,5 @@ SearchDrift hits all three.
   - AI system design: "design ChatGPT", "design a RAG system for 10M docs", "design an LLM gateway", "design an eval platform" (SearchDrift)
 - **Reading:** Alex Xu, *System Design Interview* vol. 1. Hello Interview write-ups.
 - **Build:** deploy (Fly.io/Railway/VPS), a scheduled nightly run inside the budget, the public leaderboard page, DESIGN.md, and a 2–3 minute demo video.
+- *Note (2026-12-07): the scheduled run is **weekly** and runs from a reusable GitHub Actions workflow template (the same one users get): live run against a persistent `DATABASE_URL`, report posted, job fails on significant drift. Also: published image + user compose file, README section on bring-your-own Postgres, gold-set template + agent `SKILL.md`.*
 - **Deliverable:** SearchDrift live. Write blog post #2, e.g. "Is your search API getting worse? Detecting real drift vs. noise", with real numbers. It's also strong outreach material for search-API and agent companies.

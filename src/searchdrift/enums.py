@@ -62,6 +62,7 @@ class ErrorKind(StrEnum):
     HTTP_ERROR = "http_error"  # vendor (mostly)
     PARSE_ERROR = "parse_error"  # us, or a vendor API change
     REPLAY_MISS = "replay_miss"  # us
+    INTERNAL = "internal"  # us: the worker died MAX_ATTEMPTS times, or hit a bug
 
 
 class LedgerState(StrEnum):

@@ -15,7 +15,7 @@ concurrent calls from both seeing "1 remaining" and both reserving.
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift.cassette import ExecuteResult
@@ -78,17 +78,20 @@ async def reserve_credit(
     db: AsyncSession,
     vendor_id: str,
     trial_id: UUID,
+    attempt: int = 1,
 ) -> LedgerEntry:
     """Reserve credits (vendor.credits_per_call) for one live vendor call.
 
     Checks the vendor's budget and creates a 'reserved' ledger entry.
     The check and insert are atomic: the vendor row is locked with
-    SELECT ... FOR UPDATE until the caller's transaction commits.
+    SELECT ... FOR NO KEY UPDATE until the caller's transaction commits.
 
     Args:
         db: Database session (caller manages the transaction)
         vendor_id: Which vendor (e.g., "tavily")
         trial_id: The trial that will make this call
+        attempt: Which attempt of the trial. UNIQUE (trial_id, attempt) makes
+            reserving twice for the same attempt impossible.
 
     Returns:
         The created LedgerEntry (state='reserved')
@@ -97,7 +100,7 @@ async def reserve_credit(
         VendorDisabledError: if the vendor's kill switch is off
         BudgetExceededError: if the vendor's budget is exhausted
 
-    Why the FOR UPDATE lock:
+    Why the lock:
         Without it, two concurrent reservations could both check the budget,
         both see "999/1000 used", and both reserve — resulting in 1001/1000.
         The lock serializes budget checks for the same vendor.
@@ -105,12 +108,18 @@ async def reserve_credit(
     Why lock the vendor row (not ledger_entries):
         Row locks on vendor_id='tavily' only block other tavily checks.
         A table lock would block Exa and Serper too.
+
+    Why FOR NO KEY UPDATE, not FOR UPDATE:
+        Two reservations still block each other. But inserting a cassette takes
+        a FOR KEY SHARE lock on its vendor row (the foreign key), and FOR
+        UPDATE would block that: one worker saving a result and another
+        reserving would wait on each other, and could even deadlock.
     """
     # Step 1: Lock the vendor row and load enabled + budget. populate_existing:
     # re-read the row from the DB even if this session already holds a copy,
     # so a kill switch or budget change committed a moment ago is seen.
     vendor = await db.get(
-        Vendor, vendor_id, with_for_update=True, populate_existing=True
+        Vendor, vendor_id, with_for_update={"key_share": True}, populate_existing=True
     )
 
     if vendor is None:
@@ -131,6 +140,7 @@ async def reserve_credit(
     entry = LedgerEntry(
         vendor_id=vendor_id,
         trial_id=trial_id,
+        attempt=attempt,
         state=LedgerState.RESERVED,
         credits=vendor.credits_per_call,  # snapshot: a later price change can't alter it
     )
@@ -144,6 +154,7 @@ async def settle_credit(
     db: AsyncSession,
     trial_id: UUID,
     state: LedgerState,
+    attempt: int = 1,
 ) -> LedgerEntry:
     """Settle a reserved credit after the live call completes.
 
@@ -157,6 +168,7 @@ async def settle_credit(
             - 'settled': the vendor answered and charged (2xx)
             - 'released': provably not charged (never sent, or rejected 4xx)
             - 'uncertain': can't know (5xx, read timeout, dropped connection)
+        attempt: Which attempt of the trial made the call
 
     Returns:
         The updated LedgerEntry
@@ -166,18 +178,37 @@ async def settle_credit(
     """
     if state == LedgerState.RESERVED:
         raise ValueError("settle_credit needs a final state, not RESERVED")
-    query = select(LedgerEntry).where(LedgerEntry.trial_id == trial_id)
+    query = select(LedgerEntry).where(
+        LedgerEntry.trial_id == trial_id, LedgerEntry.attempt == attempt
+    )
     result = await db.execute(query)
     entry = result.scalar_one_or_none()
 
     if entry is None:
-        raise ValueError(f"No ledger entry found for trial {trial_id}")
+        raise ValueError(f"No ledger entry found for trial {trial_id}, attempt {attempt}")
 
     entry.state = state
     entry.resolved_at = datetime.now(UTC)
 
     await db.flush()
     return entry
+
+
+async def mark_uncertain(db: AsyncSession, trial_id: UUID, attempt: int) -> None:
+    """A worker died (or crashed) holding this reservation: did it make the call?
+
+    We can't know, so the credit stays counted. Does nothing if the entry is
+    already resolved, or if there is none (replay never touches the ledger).
+    """
+    await db.execute(
+        update(LedgerEntry)
+        .where(
+            LedgerEntry.trial_id == trial_id,
+            LedgerEntry.attempt == attempt,
+            LedgerEntry.state == LedgerState.RESERVED,
+        )
+        .values(state=LedgerState.UNCERTAIN, resolved_at=func.now())
+    )
 
 
 def settlement_state(result: ExecuteResult) -> LedgerState:

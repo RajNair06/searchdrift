@@ -28,6 +28,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -310,8 +311,8 @@ class Trial(Base):
     In Tier 1, one trial = exactly one vendor call. The trial links to the
     cassette (what the vendor said) and the question (what we asked).
 
-    In week 3 this table becomes the job queue: workers claim pending trials
-    with SELECT ... FOR UPDATE SKIP LOCKED.
+    This table is also the job queue (trial_queue.py): workers claim pending
+    trials with SELECT ... FOR UPDATE SKIP LOCKED and hold them with a lease.
     """
 
     __tablename__ = "trials"
@@ -339,6 +340,15 @@ class Trial(Base):
     )
     error_kind: Mapped[ErrorKind | None] = mapped_column(EnumText(ErrorKind))
     error: Mapped[str | None] = mapped_column(Text)
+
+    # Queue fields. attempts goes up at every claim, so (lease_owner, attempts)
+    # names exactly one claim: it is the fencing token that stops a worker
+    # which lost its lease from writing a late result.
+    attempts: Mapped[int] = mapped_column(Integer, server_default="0")
+    lease_owner: Mapped[str | None] = mapped_column(Text)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # last attempt
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # Relationships
     run: Mapped["Run"] = relationship(back_populates="trials")
@@ -371,6 +381,21 @@ class Trial(Base):
             "repeat_index >= 1",
             name="ck_trials_repeat_positive",
         ),
+        CheckConstraint("attempts >= 0", name="ck_trials_attempts_non_negative"),
+        # Running ⟺ leased. A running trial without a lease could never be
+        # reclaimed: it would be stuck forever.
+        CheckConstraint(
+            "(status = 'running') = (lease_owner IS NOT NULL) "
+            "AND (lease_owner IS NULL) = (lease_expires_at IS NULL)",
+            name="ck_trials_running_has_lease",
+        ),
+        # Workers only look for open trials. A partial index holds just those,
+        # so it stays tiny while finished trials pile up over the months.
+        Index(
+            "ix_trials_open",
+            "run_id",
+            postgresql_where=text("status IN ('pending', 'running')"),
+        ),
         check_in("status", TrialStatus, "ck_trials_status"),
         check_in("error_kind", ErrorKind, "ck_trials_error_kind"),
     )
@@ -402,6 +427,9 @@ class LedgerEntry(Base):
         Uuid,
         ForeignKey("trials.id", ondelete="RESTRICT"),
     )
+    # Which attempt of the trial made this call. A trial reclaimed from a dead
+    # worker calls again, and that second call gets its own entry.
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
     state: Mapped[LedgerState] = mapped_column(
         EnumText(LedgerState), server_default=LedgerState.RESERVED.value
     )
@@ -419,8 +447,9 @@ class LedgerEntry(Base):
     trial: Mapped["Trial"] = relationship(back_populates="ledger_entries")
 
     __table_args__ = (
-        # One entry per trial (becomes per trial+attempt in week 3).
-        UniqueConstraint("trial_id", name="uq_ledger_entries_trial"),
+        # One entry per attempt: the same call can't be reserved twice.
+        UniqueConstraint("trial_id", "attempt", name="uq_ledger_entries_trial_attempt"),
+        CheckConstraint("attempt >= 1", name="ck_ledger_entries_attempt_positive"),
         # reserved ⟺ not yet resolved.
         CheckConstraint(
             "(state = 'reserved') = (resolved_at IS NULL)",

@@ -57,9 +57,15 @@ def get_adapter(vendor_id: str) -> VendorAdapter:
     return _ADAPTERS[vendor_id]
 
 
+def adapter_ids() -> list[str]:
+    """Every vendor we have an adapter for."""
+    return list(_ADAPTERS)
+
+
 __all__ = [
     "HttpRequest",
     "SearchResult",
     "VendorAdapter",
+    "adapter_ids",
     "get_adapter",
 ]

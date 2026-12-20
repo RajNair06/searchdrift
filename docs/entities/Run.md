@@ -261,3 +261,9 @@ The pre-check just avoids obviously doomed runs.
   `pipeline.create_live_run()` (API and `searchdrift benchmark`) and
   executed by `searchdrift run execute` until week 3's worker. Migration
   `a7b8c9d0e1f2`.
+- **2026-12-20: runs are executed from the queue.** The first claimed trial
+  sets `running`; after every trial the worker checks whether any are left, and
+  if not sets `completed` (after scoring any trial whose worker died before
+  scoring). `searchdrift worker` takes trials of any open run;
+  `searchdrift run execute` works on one run and can resume an interrupted one.
+  Migration `b8c9d0e1f2a3` closes runs the old runner left `running`.

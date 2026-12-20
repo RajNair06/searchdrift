@@ -220,11 +220,15 @@ curl -X POST localhost:8000/runs \
   -d '{"goldset": 1, "vendors": ["tavily", "exa"], "repeats": 1, "max_usd": "2.00"}'
 ```
 
-The API never calls a vendor. To execute a run it created:
+The API never calls a vendor. Workers execute the runs:
 
 ```bash
-uv run searchdrift run execute RUN_ID
+uv run searchdrift worker               # any open run, until Ctrl-C; start as many as you like
+uv run searchdrift run execute RUN_ID   # just this run; also resumes an interrupted one
 ```
+
+⚠️ A worker starts on every pending run it finds, and live runs spend credits.
+If a worker dies, another one takes over its trial after at most 60 seconds.
 
 ## Write your own gold set
 
@@ -289,6 +293,7 @@ src/searchdrift/
   api/app.py        the HTTP API
   pipeline.py       the operations both of them call
   runner.py         creates and executes runs, trial by trial
+  trial_queue.py    the job queue: claim, lease, heartbeat, reclaim
   vendors/          one adapter per search vendor
   cassette.py       records and replays vendor calls
   ledger.py         budget check + credit reservation

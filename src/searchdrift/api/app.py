@@ -2,7 +2,7 @@
 
 A thin front door over pipeline.py, like the CLI. The API never calls a
 vendor: POST /runs only CREATES a run (pending trials); a worker executes it
-(`searchdrift run execute RUN_ID` now, `searchdrift worker` in week 3).
+(`searchdrift worker`, or `searchdrift run execute RUN_ID`).
 
 Run locally:  uv run uvicorn searchdrift.api.app:app --reload
 Docs:         http://localhost:8000/docs

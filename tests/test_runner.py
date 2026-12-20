@@ -344,7 +344,7 @@ async def test_run_executes_only_once(db):
     replay = await _replay_of(db, gold_set, source, ["tavily"])
     await execute_run(db, replay.id)
 
-    with pytest.raises(RunError, match="not pending"):
+    with pytest.raises(RunError, match="already finished"):
         await execute_run(db, replay.id)
 
 

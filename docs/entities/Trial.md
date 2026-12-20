@@ -184,3 +184,18 @@ Trials are read through their run; nobody creates or edits them by hand.
 | `attempts`, leases, heartbeats | Week 3 |
 | Several calls per trial (agent) | Week 4 |
 | Timestamps (`started_at`, `finished_at`) | Week 3, with leases |
+
+## Change log
+
+- **2026-12-20: the trials table is the job queue** (`trial_queue.py`,
+  migration `b8c9d0e1f2a3`).
+  - New columns: `attempts` (claims so far), `lease_owner`,
+    `lease_expires_at`, `started_at` (last attempt), `finished_at`.
+    CHECK: `running` ⇔ has a lease. Partial index `ix_trials_open`.
+  - New transitions: `running → pending` (lease expired, reclaimed) and
+    `running → failed` with the new `error_kind` **`internal`** (our fault:
+    3 workers died on it, or our code crashed).
+  - Lease 60 s, renewed every 20 s, at most 3 attempts.
+  - **Only crashes are retried.** A vendor timeout or 500 is a result we
+    measure, so it is final. (§7 "Retrying a failed call" is not built.)
+  - Results are fenced: written only if `(lease_owner, attempts)` still match.

@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     # nested and all required, which a flat list of env vars handles badly.
     vendors_file: str = "vendors.yaml"
 
+    def has_api_key(self, vendor_id: str) -> bool:
+        return getattr(self, f"{vendor_id}_api_key", None) is not None
+
     def api_key(self, vendor_id: str) -> str:
         """The API key for a vendor. Raises if it isn't set.
 

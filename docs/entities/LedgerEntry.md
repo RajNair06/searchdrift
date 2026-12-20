@@ -223,3 +223,10 @@ reservations, and you'll learn *why* Postgres's default isolation level
   reservation is refused when `used + credits_per_call > budget_credits`.
   Old entries were backfilled with their vendor's price (Firecrawl 2).
   Migration `a7b8c9d0e1f2`.
+- **2026-12-20: one entry per attempt.** New column `attempt`;
+  `UNIQUE (trial_id)` → `UNIQUE (trial_id, attempt)`. When a trial is
+  reclaimed from a dead worker, its `reserved` entry becomes `uncertain`
+  automatically (§7) and the next attempt reserves its own credit.
+  The vendor row is now locked with `FOR NO KEY UPDATE` instead of
+  `FOR UPDATE` (§6): reservations still block each other, but no longer block
+  (or deadlock with) a worker saving a cassette. Migration `b8c9d0e1f2a3`.
