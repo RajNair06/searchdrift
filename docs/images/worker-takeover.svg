@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Inter, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f2a65a"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5ab8f2"/></marker>
+  </defs>
+  <rect width="1600" height="900" fill="#11151c"/>
+  <text x="70" y="105" font-size="50" font-weight="700" fill="#f3f5f8">one trial, two workers, one result</text>
+  <text x="70" y="158" font-size="30" fill="#9aa5b4">what SearchDrift's job queue does when a worker goes silent</text>
+
+  <g font-size="32" font-weight="700">
+    <text x="70" y="307" fill="#f2a65a">worker A</text>
+    <text x="70" y="507" fill="#f3f5f8">the trial</text>
+    <text x="70" y="707" fill="#5ab8f2">worker B</text>
+  </g>
+  <text x="70" y="541" font-size="24" fill="#9aa5b4">row in postgres</text>
+
+  <!-- worker A -->
+  <rect x="330" y="255" width="370" height="84" rx="10" fill="#f2a65a"/>
+  <text x="515" y="307" font-size="28" font-weight="600" fill="#11151c" text-anchor="middle">calls the vendor</text>
+  <rect x="704" y="257" width="576" height="80" rx="10" fill="none" stroke="#f2a65a" stroke-width="3" stroke-dasharray="10 10" opacity=".6"/>
+  <text x="992" y="307" font-size="28" fill="#f2a65a" text-anchor="middle">goes silent</text>
+  <rect x="1284" y="255" width="246" height="84" rx="10" fill="#f2a65a"/>
+  <text x="1407" y="307" font-size="28" font-weight="600" fill="#11151c" text-anchor="middle">wakes up late</text>
+
+  <!-- A -> trial -->
+  <line x1="350" y1="341" x2="350" y2="449" stroke="#f2a65a" stroke-width="5" marker-end="url(#a)"/>
+  <text x="368" y="405" font-size="26" fill="#f2a65a">claim</text>
+  <g stroke="#f2a65a" stroke-width="3" stroke-dasharray="5 7">
+    <line x1="480" y1="341" x2="480" y2="449" marker-end="url(#a)"/>
+    <line x1="520" y1="341" x2="520" y2="449" marker-end="url(#a)"/>
+    <line x1="560" y1="341" x2="560" y2="449" marker-end="url(#a)"/>
+  </g>
+  <text x="580" y="405" font-size="26" fill="#f2a65a">heartbeats</text>
+
+  <!-- the trial -->
+  <rect x="330" y="455" width="546" height="84" rx="10" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+  <text x="603" y="507" font-size="28" font-weight="600" fill="#ffd9ae" text-anchor="middle">leased to A (attempt 1)</text>
+  <rect x="900" y="455" width="320" height="84" rx="10" fill="#1f3d52" stroke="#5ab8f2" stroke-width="3"/>
+  <text x="1060" y="507" font-size="26" font-weight="600" fill="#c4e6fb" text-anchor="middle">leased to B (attempt 2)</text>
+  <rect x="1244" y="455" width="286" height="84" rx="10" fill="#5fcf8b"/>
+  <text x="1387" y="507" font-size="28" font-weight="700" fill="#11151c" text-anchor="middle">done: 1 result</text>
+  <text x="888" y="432" font-size="26" fill="#f3f5f8" text-anchor="middle">lease expires</text>
+
+  <!-- worker B -->
+  <rect x="330" y="657" width="546" height="80" rx="10" fill="none" stroke="#5ab8f2" stroke-width="3" opacity=".45"/>
+  <text x="603" y="707" font-size="28" fill="#5ab8f2" text-anchor="middle" opacity=".85">busy with other trials</text>
+  <rect x="900" y="655" width="360" height="84" rx="10" fill="#5ab8f2"/>
+  <text x="1080" y="707" font-size="28" font-weight="600" fill="#11151c" text-anchor="middle">calls the vendor</text>
+  <line x1="920" y1="653" x2="920" y2="546" stroke="#5ab8f2" stroke-width="5" marker-end="url(#b)"/>
+  <text x="938" y="608" font-size="26" fill="#5ab8f2">claim</text>
+  <line x1="1252" y1="653" x2="1252" y2="546" stroke="#5ab8f2" stroke-width="5" marker-end="url(#b)"/>
+  <text x="1272" y="608" font-size="26" fill="#5ab8f2">save result</text>
+
+  <!-- fencing -->
+  <line x1="1330" y1="341" x2="1330" y2="382" stroke="#ff6b6b" stroke-width="5"/>
+  <g stroke="#ff6b6b" stroke-width="7" stroke-linecap="round"><line x1="1316" y1="390" x2="1344" y2="418"/><line x1="1344" y1="390" x2="1316" y2="418"/></g>
+  <text x="1362" y="385" font-size="26" font-weight="700" fill="#ff6b6b">too late,</text>
+  <text x="1362" y="417" font-size="26" font-weight="700" fill="#ff6b6b">rejected</text>
+
+  <line x1="330" y1="810" x2="1520" y2="810" stroke="#4b5563" stroke-width="3"/>
+  <path d="M1530 810l-16-8v16z" fill="#4b5563"/>
+  <text x="70" y="820" font-size="26" fill="#9aa5b4">time</text>
+</svg>

@@ -30,6 +30,17 @@ the same frozen question set can be compared with each other.
   result is lost or stored twice, and no credit goes missing from the books.
 - **Has a CLI and an HTTP API** over the same core.
 
+![Timeline of one trial: worker A claims it, sends heartbeats, then goes silent. Its lease expires, worker B claims the trial and saves the result. Worker A wakes up late and its result is rejected.](docs/images/worker-takeover.png)
+
+## Not built yet
+
+- **Drift detection**, the main goal: a frozen baseline, confidence
+  intervals, and a clear "this vendor changed" or "this is normal noise".
+  Today you can score vendors and compare two runs, but not tell a real
+  change from noise.
+- A GitHub Actions template for weekly runs.
+- A public drift index.
+
 ## Requirements
 
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
@@ -43,7 +54,7 @@ Run every command from the repository root. The `.env` and `vendors.yaml`
 files are read from the current directory.
 
 ```bash
-git clone <this repo> && cd searchdrift
+git clone https://github.com/RajNair06/searchdrift.git && cd searchdrift
 uv sync
 
 docker compose up -d                 # Postgres on :15432, Redis on :16379
@@ -225,7 +236,7 @@ curl -X POST localhost:8000/runs \
 The API never calls a vendor. Workers execute the runs:
 
 ```bash
-uv run searchdrift worker               # any open run, until Ctrl-C; start as many as you like
+uv run searchdrift worker               # any open run, until Ctrl-C
 uv run searchdrift run execute RUN_ID   # just this run; also resumes an interrupted one
 ```
 
@@ -235,13 +246,16 @@ If a worker dies, another one takes over its trial after at most 60 seconds.
 Ctrl-C lets a worker finish its current trial first. A second Ctrl-C stops it
 at once.
 
-**Redis is optional with one worker.** Several workers share their rate limits
-in Redis, so they need `REDIS_URL` in `.env`. Without it, a second worker
-refuses to start.
+**Redis is optional with one worker.** To run more, set `REDIS_URL` in `.env`
+for all of them, so that they share their rate limits in Redis. Without it, a
+second worker refuses to start. A live `benchmark` or `run execute` counts as
+a worker here. Replays don't.
 
 ## Run everything in Docker
 
-Migrations, the API on port 8000, and three workers:
+Do the [Setup](#setup) first: the containers use the same database, but they
+don't load your vendors or gold set. Then start the migrations, the API on
+port 8000, and three workers:
 
 ```bash
 export CODE_VERSION=$(git describe --always --dirty --abbrev=40 --exclude "*")    # recorded on every run the API creates
