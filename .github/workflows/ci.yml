@@ -70,5 +70,11 @@ jobs:
           # because the key is missing.
         run: uv run pytest -v
 
+      - name: Chaos test (kills workers; fake vendor, no keys)
+        env:
+          DATABASE_URL: postgresql+asyncpg://searchdrift:searchdrift@localhost:5432/searchdrift
+          REDIS_URL: redis://localhost:6379/0
+        run: uv run python chaos/chaos.py
+
       - name: Run linter
-        run: uv run ruff check src/ tests/
+        run: uv run ruff check src/ tests/ chaos/

@@ -16,8 +16,11 @@ Usage:
     results = adapter.parse_response(response_json)
 """
 
+import os
+
 from searchdrift.vendors.exa import ExaAdapter
 from searchdrift.vendors.firecrawl import FirecrawlAdapter
+from searchdrift.vendors.mock import MockAdapter
 from searchdrift.vendors.serper import SerperAdapter
 from searchdrift.vendors.tavily import TavilyAdapter
 from searchdrift.vendors.types import HttpRequest, SearchResult, VendorAdapter
@@ -30,6 +33,9 @@ _ADAPTERS: dict[str, VendorAdapter] = {
     "serper": SerperAdapter(),
     "firecrawl": FirecrawlAdapter(),
 }
+# Never there by default: a fake vendor must not end up in a real benchmark.
+if _mock_url := os.environ.get("MOCK_VENDOR_URL"):
+    _ADAPTERS["mock"] = MockAdapter(_mock_url)
 
 
 def get_adapter(vendor_id: str) -> VendorAdapter:

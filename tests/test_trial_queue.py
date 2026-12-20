@@ -9,10 +9,12 @@ tests on a development database can't touch real runs.
 
 import asyncio
 import json
+import time
 import uuid
 from datetime import timedelta
 
 import pytest
+from conftest import REDIS_URL
 from sqlalchemy import delete, func, select, text, update
 
 import searchdrift.runner as runner_module
@@ -22,7 +24,9 @@ from searchdrift.db import open_database
 from searchdrift.enums import ErrorKind, LedgerState, RunMode, RunStatus, TrialStatus
 from searchdrift.ledger import reserve_credit
 from searchdrift.models import Cassette, GoldSet, LedgerEntry, Question, Run, Score, Trial, Vendor
-from searchdrift.runner import RunConfig, create_run, execute_run, run_worker, work_once
+from searchdrift.pipeline import open_limiter
+from searchdrift.ratelimit import LocalRateLimiter, RateLimiter
+from searchdrift.runner import RunConfig, RunError, create_run, execute_run, run_worker, work_once
 from searchdrift.trial_queue import MAX_ATTEMPTS, claim_trial, reclaim_expired
 from searchdrift.vendors import _ADAPTERS, TavilyAdapter
 
@@ -340,5 +344,66 @@ async def test_worker_survives_a_bug_and_goes_on(queue, monkeypatch):
     monkeypatch.setattr(runner_module, "work_once", scripted)
     async with queue.sessions() as db:
         with pytest.raises(asyncio.CancelledError):
-            await run_worker(db, "w", {}, NoLimit())
+            await run_worker(db, "w", {}, NoLimit(), asyncio.Event())
     assert steps == []
+
+
+async def test_stop_finishes_the_current_trial_and_claims_no_other(queue, monkeypatch):
+    """work_once is limited to this test's run (a real worker takes any run)."""
+    run_id = await queue.run(repeats=3)
+    stop = asyncio.Event()
+    real = work_once
+
+    async def only_this_run(db, worker_id, clients, limiter):
+        return await real(db, worker_id, clients, limiter, run_id)
+
+    async def stop_arrives():
+        stop.set()  # SIGTERM in the middle of the vendor call
+
+    monkeypatch.setattr(runner_module, "work_once", only_this_run)
+    client = Client(before=stop_arrives)
+    async with queue.sessions() as db:
+        await run_worker(db, "w", {VENDOR: client}, NoLimit(), stop)
+
+    assert client.calls == 1
+    statuses = sorted(t.status for t in await queue.trials(run_id))
+    assert statuses == [TrialStatus.PENDING, TrialStatus.PENDING, TrialStatus.SUCCEEDED]
+    assert await queue.ledger() == [(1, LedgerState.SETTLED)]
+    assert len(await queue.all(select(Score).join(Trial).where(Trial.run_id == run_id))) == 1
+
+
+# ---------------------------------------------------------------------------
+# Redis is optional with one worker
+# ---------------------------------------------------------------------------
+
+WITH_REDIS = get_settings().model_copy(update={"redis_url": REDIS_URL})
+NO_REDIS = get_settings().model_copy(update={"redis_url": None})
+
+
+async def test_without_redis_one_worker_stays_within_the_rate_limit(queue):
+    run_id = await queue.run(repeats=8)  # vendor limit 60/min: 6 at once, then 1 per second
+    async with queue.sessions() as db, open_limiter(NO_REDIS, db.bind) as limiter:
+        start = time.monotonic()
+        await queue.execute(run_id, Client(), limiter)
+
+    assert isinstance(limiter, LocalRateLimiter)
+    assert time.monotonic() - start >= 1.9
+    assert {t.status for t in await queue.trials(run_id)} == {TrialStatus.SUCCEEDED}
+
+
+async def test_several_workers_need_redis(queue):
+    async with queue.sessions() as db:
+        engine = db.bind
+    async with open_limiter(NO_REDIS, engine):
+        with pytest.raises(RunError, match="set REDIS_URL"):
+            async with open_limiter(NO_REDIS, engine):
+                pass
+        with pytest.raises(RunError, match="without Redis is running"):
+            async with open_limiter(WITH_REDIS, engine):
+                pass
+    # The lock is free again, and Redis workers share it.
+    async with open_limiter(WITH_REDIS, engine) as a, open_limiter(WITH_REDIS, engine):
+        assert isinstance(a, RateLimiter)
+        with pytest.raises(RunError, match="set REDIS_URL"):
+            async with open_limiter(NO_REDIS, engine):
+                pass

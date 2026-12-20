@@ -1,4 +1,7 @@
-"""Distributed rate limiter: one token bucket per vendor, stored in Redis.
+"""Rate limiter: one token bucket per vendor.
+
+RateLimiter keeps the buckets in Redis, for any number of workers.
+LocalRateLimiter keeps them in memory, for exactly one worker and no Redis.
 
 Every worker asks the SAME Redis bucket before a live call, so N workers
 together stay under a vendor's limit (a per-process limiter would allow N×).
@@ -21,6 +24,9 @@ empty key just means a full bucket, which is still within the limit.
 """
 
 import asyncio
+import math
+import time
+from typing import Protocol
 
 from redis.asyncio import Redis
 
@@ -63,6 +69,14 @@ def bucket_shape(per_minute: int) -> tuple[int, float]:
     return max(1, per_minute // 10), per_minute / 60_000
 
 
+class Limiter(Protocol):
+    """What the runner needs from a rate limiter."""
+
+    async def ping(self) -> None: ...
+
+    async def acquire(self, key: str, per_minute: int) -> None: ...
+
+
 class RateLimiter:
     """Per-key token buckets shared by every process that uses the same Redis."""
 
@@ -93,4 +107,42 @@ class RateLimiter:
         # change it, so there is no in-process Event to wait on.
         while (wait_ms := await self.try_acquire(key, per_minute)) > 0:  # noqa: ASYNC110
             # Another worker may grab the refilled token first; then we retry.
+            await asyncio.sleep(wait_ms / 1000)
+
+
+class LocalRateLimiter:
+    """The same token buckets in this process's memory: no Redis needed.
+
+    Only correct while this is the ONLY process making live calls: two of
+    these would each allow the full rate. pipeline.open_limiter enforces that.
+    """
+
+    def __init__(self, clock=time.monotonic):
+        self._clock = clock  # monotonic: never jumps when the system time is adjusted
+        self._buckets: dict[str, tuple[float, float]] = {}  # key → (tokens, time)
+
+    async def ping(self) -> None:
+        pass  # nothing to reach
+
+    def try_acquire(self, key: str, per_minute: int) -> int:
+        """Take one token if available. Returns 0 on success, else ms to wait.
+
+        No lock or script needed: there is no `await` in here, so no other
+        task of this process can run in between.
+        """
+        capacity, rate = bucket_shape(per_minute)
+        now = self._clock()
+        tokens, then = self._buckets.get(key, (capacity, now))
+        tokens = min(capacity, tokens + (now - then) * 1000 * rate)
+        wait = 0
+        if tokens >= 1:
+            tokens -= 1
+        else:
+            wait = max(1, math.ceil((1 - tokens) / rate))
+        self._buckets[key] = (tokens, now)
+        return wait
+
+    async def acquire(self, key: str, per_minute: int) -> None:
+        """Wait until a token is available, then take it."""
+        while (wait_ms := self.try_acquire(key, per_minute)) > 0:  # noqa: ASYNC110
             await asyncio.sleep(wait_ms / 1000)

@@ -24,8 +24,10 @@ the same frozen question set can be compared with each other.
 - **Records every vendor response** (a "cassette"). Any run can be replayed and
   re-graded for free, with no network and no credits.
 - **Never overspends:** before every live call, SearchDrift checks your budget
-  and reserves credits for it in one database transaction. A shared Redis rate
-  limiter keeps you under each vendor's per-minute limit.
+  and reserves credits for it in one database transaction. A rate limiter
+  shared by all workers keeps you under each vendor's per-minute limit.
+- **Survives crashes:** if a worker dies, another one takes over its trial. No
+  result is lost or stored twice, and no credit goes missing from the books.
 - **Has a CLI and an HTTP API** over the same core.
 
 ## Requirements
@@ -230,6 +232,28 @@ uv run searchdrift run execute RUN_ID   # just this run; also resumes an interru
 ⚠️ A worker starts on every pending run it finds, and live runs spend credits.
 If a worker dies, another one takes over its trial after at most 60 seconds.
 
+Ctrl-C lets a worker finish its current trial first. A second Ctrl-C stops it
+at once.
+
+**Redis is optional with one worker.** Several workers share their rate limits
+in Redis, so they need `REDIS_URL` in `.env`. Without it, a second worker
+refuses to start.
+
+## Run everything in Docker
+
+Migrations, the API on port 8000, and three workers:
+
+```bash
+export CODE_VERSION=$(git describe --always --dirty --abbrev=40 --exclude "*")    # recorded on every run the API creates
+docker compose --profile app up -d --build --scale worker=3
+docker compose --profile app logs -f worker
+docker compose --profile app down
+```
+
+The workers read your API keys from `.env`. A plain `docker compose up -d`
+starts only Postgres and Redis, never a worker. Don't run the tests while
+workers are running on the same database: they would pick up the tests' runs.
+
 ## Write your own gold set
 
 A gold set is a YAML file. Copy the format of `goldsets/v1.yaml`:
@@ -273,7 +297,8 @@ uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, fr
 | `Vendor 'x' has no cost` | Add it to `vendors.yaml`, then run `uv run searchdrift vendors sync`. |
 | `needs N credits … but has M left` / `Over budget` | Fewer `--repeats` or vendors, or raise `budget.credits` (and sync). |
 | `No frozen gold set` | `uv run searchdrift goldset load goldsets/v1.yaml --freeze` |
-| `Rate limiter unreachable` | Redis isn't running: `docker compose up -d`. |
+| `Rate limiter unreachable` | Redis isn't running: `docker compose up -d`. With one worker you can also remove `REDIS_URL`. |
+| `Another worker is running. Several workers need Redis` | Set `REDIS_URL` for every worker, or stop the other one. |
 | A table or column is missing | `uv run alembic upgrade head` |
 
 ## Development
@@ -281,7 +306,8 @@ uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, fr
 ```bash
 docker compose up -d
 uv run pytest            # needs Postgres + Redis; never calls a vendor
-uv run ruff check src tests
+uv run python chaos/chaos.py   # kills real workers at random, then checks the books (1-2 min)
+uv run ruff check src tests chaos
 ```
 
 The tests and CI run with no API keys and no network access. Vendor calls are
@@ -297,10 +323,11 @@ src/searchdrift/
   vendors/          one adapter per search vendor
   cassette.py       records and replays vendor calls
   ledger.py         budget check + credit reservation
-  ratelimit.py      Redis token bucket, shared by every process
+  ratelimit.py      token bucket per vendor: in Redis, or in memory for one worker
   scoring.py        precision / recall / F1
   vendor_config.py  vendors.yaml loading + sync
   gold.py           gold-set YAML validation (gold_store.py: load + freeze)
+chaos/              chaos test and a fake vendor
 goldsets/           gold sets (YAML)
 vendors.yaml        your vendors, costs and budgets
 ```

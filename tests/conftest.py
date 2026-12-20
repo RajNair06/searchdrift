@@ -16,6 +16,9 @@ from searchdrift.api.app import app, lifespan
 from searchdrift.config import get_settings
 from searchdrift.ratelimit import RateLimiter
 
+# Unlike the app, the tests always need a Redis: compose.yaml's if none is set.
+REDIS_URL = get_settings().redis_url or "redis://localhost:16379/0"
+
 
 @pytest.fixture
 async def db() -> AsyncIterator[AsyncSession]:
@@ -57,7 +60,7 @@ async def redis() -> AsyncIterator[Redis]:
     Tests use their own key prefix (see `limiter`) and this fixture deletes
     those keys afterwards, so nothing leaks between tests.
     """
-    client = Redis.from_url(get_settings().redis_url)
+    client = Redis.from_url(REDIS_URL)
     try:
         yield client
     finally:

@@ -9,6 +9,7 @@ prints. No logic of its own: the API calls the same functions.
 
 import asyncio
 import logging
+import signal
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -338,8 +339,11 @@ async def _show_progress(sessionmaker: async_sessionmaker, run_id: uuid.UUID, to
 async def worker() -> None:
     """Execute trials of ANY pending or running run, until Ctrl-C.
 
-    ⚠️ Live runs spend credits. Start as many workers as you like: they share
-    the queue, the budget and the rate limits.
+    ⚠️ Live runs spend credits. With REDIS_URL set, start as many workers as
+    you like; without it, only one can run.
+
+    Ctrl-C (or SIGTERM) finishes the current trial first; a second one stops
+    at once, and the trial is taken over when its lease expires.
     """
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one INFO line per request otherwise
@@ -349,8 +353,21 @@ async def worker() -> None:
     vendor_ids = [v for v in adapter_ids() if settings.has_api_key(v)]
     worker_id = new_worker_id()
     typer.echo(f"Worker {worker_id}; API keys for: {', '.join(vendor_ids) or 'none'}")
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    signals = (signal.SIGINT, signal.SIGTERM)
+
+    def request_stop() -> None:
+        typer.echo("Stopping after the current trial")
+        stop.set()
+        for sig in signals:
+            loop.remove_signal_handler(sig)  # back to normal: the next one kills
+
+    for sig in signals:
+        loop.add_signal_handler(sig, request_stop)
     async with _sessions() as sessionmaker:
-        await pipeline.work(sessionmaker, settings, worker_id, vendor_ids)
+        await pipeline.work(sessionmaker, settings, worker_id, vendor_ids, stop)
+    typer.echo("Stopped")
 
 
 # ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@ A missing or malformed value fails at startup instead of halfway through a run.
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,8 +19,13 @@ class Settings(BaseSettings):
 
     # Local default matches compose.yaml (host port 15432).
     database_url: str = "postgresql+asyncpg://searchdrift:searchdrift@localhost:15432/searchdrift"
-    # Local default matches compose.yaml (host port 16379).
-    redis_url: str = "redis://localhost:16379/0"
+    # Optional. Unset (or empty) = one worker, rate limited in its own memory.
+    # Several workers must share their rate limits, and they do that in Redis.
+    redis_url: str | None = None
+
+    # How long a silent worker keeps its trial (trial_queue.py). Leave it: the
+    # chaos test shortens it so that recovery takes seconds, not a minute.
+    lease_seconds: PositiveInt = 60
 
     # Vendor API keys. SecretStr hides the value in logs and reprs: printing
     # settings shows '**********' instead of the key. Optional until a live
@@ -29,6 +34,7 @@ class Settings(BaseSettings):
     exa_api_key: SecretStr | None = None
     serper_api_key: SecretStr | None = None
     firecrawl_api_key: SecretStr | None = None
+    mock_api_key: SecretStr | None = None  # only with MOCK_VENDOR_URL (vendors/mock.py)
 
     # Where your vendors, their cost and your budgets are declared
     # (env var VENDORS_FILE). Not here: cost/budget/rate are per-vendor,

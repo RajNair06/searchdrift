@@ -27,6 +27,7 @@ from datetime import timedelta
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from searchdrift.config import get_settings
 from searchdrift.enums import ErrorKind, RunStatus, TrialStatus
 from searchdrift.ledger import mark_uncertain
 from searchdrift.models import Question, Run, Trial
@@ -36,7 +37,7 @@ log = logging.getLogger(__name__)
 # How long a silent worker keeps its trial. Short = fast recovery after a
 # crash; too short = a slow but healthy worker loses its trial and the call is
 # paid twice. 60 s with a renewal every 20 s tolerates two missed heartbeats.
-LEASE = timedelta(seconds=60)
+LEASE = timedelta(seconds=get_settings().lease_seconds)
 HEARTBEAT_SECONDS = LEASE.total_seconds() / 3
 
 # A trial that kills every worker that touches it must stop being retried.

@@ -267,3 +267,6 @@ The pre-check just avoids obviously doomed runs.
   scoring). `searchdrift worker` takes trials of any open run;
   `searchdrift run execute` works on one run and can resume an interrupted one.
   Migration `b8c9d0e1f2a3` closes runs the old runner left `running`.
+- **2026-12-20: `code_version` in a container.** A Docker image has no git
+  repository, so the SHA is baked in at build time (`CODE_VERSION`). Built
+  without it, runs record `unknown`.

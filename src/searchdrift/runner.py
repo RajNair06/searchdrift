@@ -21,6 +21,7 @@ A replay trial skips the ledger, the limiter and the network.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -48,7 +49,7 @@ from searchdrift.ledger import (
     settlement_state,
 )
 from searchdrift.models import GoldSet, Question, Run, Score, Trial, Vendor
-from searchdrift.ratelimit import RateLimiter
+from searchdrift.ratelimit import Limiter
 from searchdrift.score_store import score_run, score_trial
 from searchdrift.trial_queue import (
     Claim,
@@ -111,7 +112,12 @@ def get_code_version() -> str:
     Adapters and the scorer are code: a different SHA means a different
     instrument (Run.md §5). "-dirty" stops a run from claiming a SHA whose
     code it didn't actually run.
+
+    A Docker image has no git repository: there, the SHA is stored in
+    CODE_VERSION when the image is built.
     """
+    if version := os.environ.get("CODE_VERSION"):
+        return version
     sha = subprocess.run(
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
@@ -230,7 +236,7 @@ async def execute_run(
     db: AsyncSession,
     run_id: uuid.UUID,
     clients: Mapping[str, VendorClient] | None = None,
-    limiter: RateLimiter | None = None,
+    limiter: Limiter | None = None,
 ) -> Counter[TrialStatus]:
     """Work on one run until it is finished. Returns trial counts by status.
 
@@ -239,7 +245,7 @@ async def execute_run(
 
     `clients` (live mode only): one open VendorClient per vendor of the run.
     The caller owns their lifetime (see client.open_vendor_clients).
-    `limiter` (live mode only): the shared Redis rate limiter. Every live call
+    `limiter` (live mode only): see pipeline.open_limiter. Every live call
     waits for a token from its vendor's bucket first.
 
     Outcomes:
@@ -284,13 +290,17 @@ async def run_worker(
     db: AsyncSession,
     worker_id: str,
     clients: Mapping[str, VendorClient],
-    limiter: RateLimiter,
+    limiter: Limiter,
+    stop: asyncio.Event,
 ) -> None:
-    """Take trials from any open run, forever. Stop it by cancelling it.
+    """Take trials from any open run until `stop` is set.
+
+    Graceful: stop is only looked at between trials. The current one is
+    finished, saved and scored, so no lease is left behind to expire.
 
     A bug fails the run it happened in, not the worker: other runs go on.
     """
-    while True:
+    while not stop.is_set():
         try:
             worked = await work_once(db, worker_id, clients, limiter)
         except Exception:
@@ -301,12 +311,12 @@ async def run_worker(
             await db.rollback()
             await db.execute(select(1))
             await db.commit()
-            await asyncio.sleep(POLL_SECONDS)  # never a hot loop of errors
-            continue
+            worked = False  # pause, so errors never become a hot loop
         if not worked:
             # Polling: simple, and 1 cheap query per second is nothing for
             # Postgres. LISTEN/NOTIFY would save up to 1 s of waiting per run.
-            await asyncio.sleep(POLL_SECONDS)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), POLL_SECONDS)  # wakes at once on stop
 
 
 def new_worker_id() -> str:
@@ -315,7 +325,7 @@ def new_worker_id() -> str:
     return f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:8]}"
 
 
-async def check_limiter(limiter: RateLimiter | None) -> None:
+async def check_limiter(limiter: Limiter | None) -> None:
     """Raise RunError if live calls couldn't be rate limited."""
     if limiter is None:
         raise RunError("Live run needs a rate limiter")
@@ -329,7 +339,7 @@ async def work_once(
     db: AsyncSession,
     worker_id: str,
     clients: Mapping[str, VendorClient] | None,
-    limiter: RateLimiter | None,
+    limiter: Limiter | None,
     run_id: uuid.UUID | None = None,
 ) -> bool:
     """One step: reclaim dead workers' trials, then claim and do one trial.
@@ -371,7 +381,7 @@ async def _run_trial(
     db: AsyncSession,
     claim: Claim,
     clients: Mapping[str, VendorClient] | None,
-    limiter: RateLimiter | None,
+    limiter: Limiter | None,
 ) -> None:
     """One claimed trial: (reserve →) call → record (+ settle) → score.
 

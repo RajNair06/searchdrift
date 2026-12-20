@@ -1,13 +1,34 @@
 # Local infrastructure for SearchDrift.
 # Host ports are 15432 (Postgres) and 16379 (Redis), not the defaults: this
 # machine already runs a system Postgres on 5432 and Redis on 6379.
-# The Python app runs on the host with `uv run` (fast edit-run loop);
-# API/worker containers are added when processes split (week 3).
 #
-#   docker compose up -d      start Postgres + Redis in the background
+#   docker compose up -d      start Postgres + Redis only (development, tests)
 #   docker compose ps         show status (wait for "healthy")
 #   docker compose down       stop (data is kept in the named volume)
 #   docker compose down -v    stop AND delete all data
+#
+# The whole system in containers, with 3 workers:
+#
+#   export CODE_VERSION=$(git describe --always --dirty --abbrev=40 --exclude "*")
+#   docker compose --profile app up -d --build --scale worker=3
+#   docker compose --profile app down
+#
+# The app is behind a profile on purpose. Workers spend real credits on any
+# pending run, so a plain `docker compose up` must never start one.
+
+x-app: &app
+  build:
+    context: .
+    args:
+      CODE_VERSION: ${CODE_VERSION:-unknown}
+  image: searchdrift
+  profiles: [app]
+  init: true  # a tiny PID 1 that forwards signals to our process
+
+x-app-env: &app-env
+  # Inside the compose network: service names and container ports, not localhost:15432.
+  DATABASE_URL: postgresql+asyncpg://searchdrift:searchdrift@postgres:5432/searchdrift
+  REDIS_URL: redis://redis:6379/0
 
 services:
   postgres:
@@ -37,6 +58,38 @@ services:
       interval: 2s
       timeout: 3s
       retries: 15
+
+  # Runs once and exits. api and worker start only if it succeeded.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *app
+    command: ["uvicorn", "searchdrift.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *app-env  # no API keys: the API never calls a vendor
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  worker:
+    <<: *app
+    environment: *app-env  # wins over the same names in .env
+    env_file:
+      - path: .env  # the vendor API keys
+        required: false
+    restart: on-failure
+    # `docker compose stop` sends SIGTERM, waits this long, then SIGKILLs. Time
+    # to finish a trial: a rate-limit wait plus the vendor call. If it isn't
+    # enough, the lease still covers us.
+    stop_grace_period: 45s
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
 
 volumes:
   pgdata:

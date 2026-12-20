@@ -10,17 +10,20 @@ Transactions: functions here never commit, except where they say so
 an API request) decides when its unit of work is done.
 """
 
+import asyncio
 import uuid
 from collections import Counter
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 from redis.asyncio import Redis
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from searchdrift.client import open_vendor_clients
 from searchdrift.config import Settings
@@ -29,7 +32,7 @@ from searchdrift.gold import load_gold_file
 from searchdrift.gold_store import freeze_gold_set, sync_gold_set
 from searchdrift.ledger import credits_used
 from searchdrift.models import GoldSet, Question, Run, Vendor
-from searchdrift.ratelimit import RateLimiter, bucket_shape
+from searchdrift.ratelimit import Limiter, LocalRateLimiter, RateLimiter, bucket_shape
 from searchdrift.report import ScoreComparison, compare_scores
 from searchdrift.runner import (
     RunConfig,
@@ -315,7 +318,7 @@ def _same_request_or_conflict(run: Run, gold_set: GoldSet, config: RunConfig) ->
 async def execute(db: AsyncSession, run_id: uuid.UUID, settings: Settings) -> Counter:
     """Work on one run until it is finished (or resume it). Commits per trial.
 
-    Live: opens one HTTP client per vendor and the shared Redis rate limiter
+    Live: opens one HTTP client per vendor and the rate limiter
     for the run's lifetime. Replay: no network at all.
     """
     run = await db.get(Run, run_id)
@@ -325,30 +328,74 @@ async def execute(db: AsyncSession, run_id: uuid.UUID, settings: Settings) -> Co
     if config.mode is RunMode.REPLAY:
         return await execute_run(db, run_id)
 
-    redis = Redis.from_url(settings.redis_url)
-    try:
-        async with open_vendor_clients(config.vendors, settings) as clients:
-            return await execute_run(db, run_id, clients=clients, limiter=RateLimiter(redis))
-    finally:
-        await redis.aclose()
+    async with (
+        open_limiter(settings, db.bind) as limiter,
+        open_vendor_clients(config.vendors, settings) as clients,
+    ):
+        return await execute_run(db, run_id, clients=clients, limiter=limiter)
+
+
+# Any constant number. Advisory locks have no table: both sides just agree on it.
+LIVE_CALLS_LOCK = 7_325_001
+
+
+@asynccontextmanager
+async def open_limiter(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Limiter]:
+    """The rate limiter for this process: Redis if REDIS_URL is set, else in memory.
+
+    In memory is only safe while nobody else makes live calls. A Postgres
+    advisory lock guarantees it: a lock on a number, held by a connection.
+    - with Redis:     SHARED     any number of processes at once
+    - without Redis:  EXCLUSIVE  one process, and no Redis ones beside it
+    If the process dies, even by SIGKILL, its connection closes and Postgres
+    frees the lock. A lock row or a pid file would stay behind.
+    """
+    mode = "_shared" if settings.redis_url else ""
+    async with engine.connect() as conn:
+        # AUTOCOMMIT: held for hours, so it mustn't sit in an open transaction.
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        if not await conn.scalar(text(f"SELECT pg_try_advisory_lock{mode}({LIVE_CALLS_LOCK})")):
+            if settings.redis_url:
+                raise RunError("A worker without Redis is running: stop it or give it REDIS_URL")
+            raise RunError(
+                "Another worker is running. Several workers need Redis to share "
+                "their rate limits: set REDIS_URL for all of them"
+            )
+        try:
+            if not settings.redis_url:
+                yield LocalRateLimiter()
+                return
+            redis = Redis.from_url(settings.redis_url)
+            try:
+                limiter = RateLimiter(redis)
+                await check_limiter(limiter)  # fail now, not on the first paid trial
+                yield limiter
+            finally:
+                await redis.aclose()
+        finally:
+            # The connection goes back to the pool and stays open, so the lock
+            # must be freed by hand.
+            await conn.execute(text(f"SELECT pg_advisory_unlock{mode}({LIVE_CALLS_LOCK})"))
 
 
 async def work(
-    sessions: async_sessionmaker, settings: Settings, worker_id: str, vendor_ids: list[str]
+    sessions: async_sessionmaker,
+    settings: Settings,
+    worker_id: str,
+    vendor_ids: list[str],
+    stop: asyncio.Event,
 ) -> None:
-    """The worker process: take trials from any open run until cancelled.
+    """The worker process: take trials from any open run until `stop` is set.
 
     The HTTP clients stay open for the worker's whole life, so every run
     reuses the same warm connections.
     """
-    redis = Redis.from_url(settings.redis_url)
-    try:
-        limiter = RateLimiter(redis)
-        await check_limiter(limiter)  # fail at startup, not on the first paid trial
-        async with open_vendor_clients(vendor_ids, settings) as clients, sessions() as db:
-            await run_worker(db, worker_id, clients, limiter)
-    finally:
-        await redis.aclose()
+    async with (
+        sessions() as db,
+        open_limiter(settings, db.bind) as limiter,
+        open_vendor_clients(vendor_ids, settings) as clients,
+    ):
+        await run_worker(db, worker_id, clients, limiter, stop)
 
 
 async def replay_and_compare(db: AsyncSession, run_id: uuid.UUID) -> tuple[Run, ScoreComparison]:

@@ -8,10 +8,10 @@ import asyncio
 import time
 
 import pytest
+from conftest import REDIS_URL
 from redis.asyncio import Redis
 
-from searchdrift.config import get_settings
-from searchdrift.ratelimit import RateLimiter, bucket_shape
+from searchdrift.ratelimit import LocalRateLimiter, RateLimiter, bucket_shape
 
 
 @pytest.mark.parametrize(
@@ -80,7 +80,7 @@ async def test_50_concurrent_callers_get_exactly_capacity_tokens(limiter):
 async def test_two_workers_share_one_bucket(redis, limiter):
     """Two processes = two Redis connections, same key → one shared limit.
     (A per-process limiter would give each worker its own full bucket.)"""
-    other_client = Redis.from_url(get_settings().redis_url)
+    other_client = Redis.from_url(REDIS_URL)
     try:
         other_worker = RateLimiter(other_client, prefix=limiter._prefix)
         assert await limiter.try_acquire("v", 8) == 0  # worker A takes the only token
@@ -115,3 +115,21 @@ async def test_ping_fails_when_redis_is_down():
             await RateLimiter(dead).ping()
     finally:
         await dead.aclose()
+
+
+# ---------------------------------------------------------------------------
+# LocalRateLimiter: the same bucket without Redis
+# ---------------------------------------------------------------------------
+
+
+def test_local_bucket_empties_and_refills():
+    now = 0.0
+    limiter = LocalRateLimiter(clock=lambda: now)
+
+    assert [limiter.try_acquire("v", 60) for _ in range(6)] == [0] * 6  # capacity 60 // 10
+    assert limiter.try_acquire("v", 60) == 1000  # 1 token per second
+    assert limiter.try_acquire("other", 60) == 0  # one bucket per vendor
+    now = 1.0
+    assert limiter.try_acquire("v", 60) == 0
+    now = 1000.0  # a long pause refills to capacity, not beyond
+    assert [limiter.try_acquire("v", 60) for _ in range(7)] == [0] * 6 + [1000]

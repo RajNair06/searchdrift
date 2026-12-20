@@ -321,3 +321,7 @@ plain field edits, reversible, with no side effects.
   until the next sync. Retired: `Settings.<vendor>_rate_limit_per_min /
   _budget_calls / _budget_period`, `runner.apply_vendor_settings()`, the
   `VENDOR_COST` dict in the old `run_live.py`. Migration `a7b8c9d0e1f2`.
+- **2026-12-20: Redis is optional with one worker.** Without `REDIS_URL` the
+  same token bucket runs in memory (`LocalRateLimiter`). A Postgres advisory
+  lock (exclusive without Redis, shared with it) refuses a second process that
+  would make live calls beside it (`pipeline.open_limiter`).

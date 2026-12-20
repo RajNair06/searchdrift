@@ -1,0 +1,10 @@
+# Only what the Dockerfile copies. A list of what is allowed can't leak .env
+# (API keys) into an image when a new file appears; a list of exclusions can.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!alembic.ini
+!alembic
+!src
+**/__pycache__
