@@ -287,7 +287,7 @@ class TestScoreResultsEdgeCases:
 
     def test_zero_results_score_zero(self):
         score = score_results([], "urls", self.GOLD)
-        assert score == ScoreResult(0.0, 0.0, 0.0, (), ())
+        assert score == ScoreResult(0.0, 0.0, 0.0, (), (), 0.0, 0.0, 0, None)
 
     def test_duplicate_urls_count_once(self):
         """Same page twice (after canonicalisation) is one result, not two."""
@@ -311,3 +311,62 @@ class TestScoreResultsEdgeCases:
     def test_empty_gold_raises(self):
         with pytest.raises(ValueError, match="empty"):
             score_results([r(1, "https://python.org")], "urls", [])
+
+
+class TestRankMetrics:
+    """Expected values are worked out by hand from the formulas in Score.md §4.5."""
+
+    PAGE = [{"url": "https://a.com"}]
+    PAIR = [{"name": "Ann", "aliases": ["Ann"]}, {"name": "Bob", "aliases": ["Bob"]}]
+
+    @pytest.mark.parametrize("rank, ndcg", [(1, 1.0), (2, 0.6309), (3, 0.5), (5, 0.3869)])
+    def test_one_gold_page_at_each_rank(self, rank, ndcg):
+        results = [
+            r(i, "https://a.com" if i == rank else f"https://x.com/{i}") for i in range(1, 6)
+        ]
+        score = score_results(results, "urls", self.PAGE)
+        assert score.reciprocal_rank == 1 / rank
+        assert score.ndcg_at_5 == pytest.approx(ndcg, abs=1e-4)
+
+    def test_nothing_relevant(self):
+        score = score_results([r(1, "https://x.com", text="abc")], "urls", self.PAGE)
+        assert (score.reciprocal_rank, score.ndcg_at_5) == (0.0, 0.0)
+        assert (score.context_chars, score.chars_to_answer) == (3, None)
+
+    def test_all_entities_in_the_first_result_is_perfect(self):
+        results = [r(1, "https://a.com", text="Ann and Bob")]
+        assert score_results(results, "entities", self.PAIR).ndcg_at_5 == 1.0
+
+    def test_repeating_a_found_entity_earns_nothing(self):
+        """Ann at rank 1, Ann again at 2, Bob at 3: (1/log2(2) + 1/log2(4)) / 2."""
+        texts = ["Ann", "Ann", "Bob"]
+        results = [r(i, f"https://x.com/{i}", text=t) for i, t in enumerate(texts, 1)]
+        assert score_results(results, "entities", self.PAIR).ndcg_at_5 == pytest.approx(0.75)
+
+    def test_two_gold_pages_on_top_is_perfect(self):
+        gold = [{"url": "https://a.com"}, {"url": "https://b.com"}]
+        results = [r(1, "https://b.com"), r(2, "https://a.com"), r(3, "https://c.com")]
+        assert score_results(results, "urls", gold).ndcg_at_5 == 1.0
+
+    def test_overlapping_gold_urls_stay_at_most_one(self):
+        """One page that matches two gold items must not push nDCG above 1."""
+        gold = [{"url": "https://a.com/x"}, {"url": "https://a.com", "match": "prefix"}]
+        results = [r(1, "https://a.com/x"), r(2, "https://a.com/y")]
+        assert score_results(results, "urls", gold).ndcg_at_5 <= 1.0
+
+    def test_rank_six_counts_for_mrr_but_not_for_ndcg_at_5(self):
+        results = [r(i, f"https://x.com/{i}") for i in range(1, 6)] + [r(6, "https://a.com")]
+        score = score_results(results, "urls", self.PAGE)
+        assert (score.reciprocal_rank, score.ndcg_at_5) == (1 / 6, 0.0)
+
+    def test_text_size_counts_uncut_text_and_duplicates(self):
+        results = [
+            r(1, "https://x.com", title="ab", text="c" * 1000),  # 1002: not cut to 500
+            r(2, "https://x.com", text="d" * 10),  # duplicate page, still read
+            r(3, "https://a.com", text="e" * 5),  # the answer
+            r(4, "https://y.com", text="f" * 7),
+        ]
+        score = score_results(results, "urls", self.PAGE)
+        assert score.reciprocal_rank == 1 / 3  # the vendor's rank, not the deduplicated one
+        assert score.chars_to_answer == 1002 + 10 + 5
+        assert score.context_chars == 1002 + 10 + 5 + 7

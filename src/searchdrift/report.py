@@ -1,23 +1,39 @@
-"""Read-only summaries of a run: per-vendor scores and replay comparison.
+"""Read-only summaries of a run: per-vendor scores, comparison, ranking stability.
 
-Week 2's deliverable needs two answers from the database:
+Three questions, answered from the database:
   1. How did each vendor do on this run?        → vendor_summary(), failures()
   2. Does replaying the run give the same scores? → compare_scores()
+  3. Does the vendor return the same pages?     → ranking_stability(), repeat_stability()
 
-Both are plain SQL aggregates over trials + scores. Nothing here writes.
+1 and 2 are SQL over trials + scores. 3 reads the recorded responses, because
+the returned URLs are not stored in a column. Nothing here writes.
 Statistics (confidence intervals, drift tests) arrive in week 5; these are
 point estimates only.
 """
 
+import json
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass
+from itertools import combinations
+from statistics import fmean
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import Double, Integer, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from searchdrift.enums import TrialStatus
-from searchdrift.models import Cassette, Question, Score, Trial
+from searchdrift.models import Cassette, Question, Score, Trial, Vendor
+from searchdrift.stability import rbo, url_overlap
+from searchdrift.vendors import get_adapter
+
+# The graded columns of a Score, compared by compare_scores().
+SCORE_METRICS = ("precision", "recall", "f1")
+RANK_METRICS = ("reciprocal_rank", "ndcg_at_5", "context_chars", "chars_to_answer")
+
+# Rough size of one LLM token in English text. Every LLM splits text its own
+# way, so we store characters (exact) and show tokens as an estimate only.
+CHARS_PER_TOKEN = 4
 
 
 @dataclass(frozen=True)
@@ -33,6 +49,21 @@ class VendorSummary:
     recall: float | None
     f1: float | None
     p50_latency_ms: float | None
+    p95_latency_ms: float | None
+    # None for runs graded before 2026-12-21: replay the run to get them.
+    hit_at_1: float | None  # share of scored trials with a relevant result at rank 1
+    hit_at_3: float | None
+    hit_at_5: float | None
+    mrr: float | None  # mean reciprocal rank
+    ndcg_at_5: float | None
+    context_chars: float | None  # mean per response
+    # Mean over trials that found an answer. Read it next to hit@5: a vendor
+    # that only answers the easy questions looks good here.
+    chars_to_answer: float | None
+    success_rate: float | None  # succeeded / (succeeded + failed)
+    # List price of all finished calls / trials with a relevant result. Failed
+    # calls count as paid. Uses today's price, also for old and replayed runs.
+    usd_per_correct: float | None
 
 
 async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSummary]:
@@ -45,12 +76,20 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
     groups AND each vendor's total (scoring_unit NULL) in the same pass.
     """
     status_count = lambda s: func.count().filter(Trial.status == s)  # noqa: E731
+    succeeded = status_count(TrialStatus.SUCCEEDED)
+    finished = succeeded + status_count(TrialStatus.FAILED)
+    correct = func.count().filter(Score.recall > 0)
+    # hit@k from the reciprocal rank: rank <= k ⟺ 1/rank >= 1/k. An old row's
+    # NULL stays NULL here, and avg() skips it.
+    hit_at = lambda k: cast(  # noqa: E731
+        func.avg(cast(Score.reciprocal_rank >= 1 / k, Integer)), Double
+    )
     query = (
         select(
             Trial.vendor_id,
             Question.scoring_unit,
             func.count(),
-            status_count(TrialStatus.SUCCEEDED),
+            succeeded,
             status_count(TrialStatus.FAILED),
             status_count(TrialStatus.SKIPPED),
             func.avg(Score.precision),
@@ -58,7 +97,20 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
             func.avg(Score.f1),
             # Median latency of calls that got a response (cassette exists).
             func.percentile_cont(0.5).within_group(Cassette.latency_ms),
+            func.percentile_cont(0.95).within_group(Cassette.latency_ms),
+            hit_at(1),
+            hit_at(3),
+            hit_at(5),
+            func.avg(Score.reciprocal_rank),
+            func.avg(Score.ndcg_at_5),
+            cast(func.avg(Score.context_chars), Double),
+            cast(func.avg(Score.chars_to_answer), Double),
+            # nullif: 0 finished or 0 correct gives NULL ("-"), not a crash.
+            cast(succeeded, Double) / func.nullif(finished, 0),
+            # max(): one vendor per group, so one price.
+            cast(func.max(Vendor.usd_per_call) * finished / func.nullif(correct, 0), Double),
         )
+        .join(Vendor, Vendor.id == Trial.vendor_id)
         .join(Question, Question.id == Trial.question_id)
         .outerjoin(Score, Score.trial_id == Trial.id)  # outer: failed trials still count
         .outerjoin(Cassette, Cassette.id == Trial.cassette_id)
@@ -91,7 +143,7 @@ async def failures(db: AsyncSession, run_id: uuid.UUID) -> list[FailureGroup]:
 
 @dataclass(frozen=True)
 class ScoreComparison:
-    identical: int  # trials scored in both runs with the same P, R and F1
+    identical: int  # trials scored in both runs with the same grade
     different: list[tuple[str, str, int]]  # (question key, vendor, repeat) that differ
     only_in_a: int  # scored in run A, not in run B (e.g. replay miss)
     only_in_b: int
@@ -104,6 +156,9 @@ async def compare_scores(db: AsyncSession, run_a: uuid.UUID, run_b: uuid.UUID) -
     scorer code must give the SAME numbers. So the comparison is exact float
     equality, not "close enough": any difference means something is not
     deterministic, which is a bug.
+
+    A run graded before the rank metrics existed has none to compare. Then only
+    P, R and F1 are compared: "not measured" is not "different".
     """
     a, b = aliased(Trial), aliased(Trial)  # the same table, twice: run A's and run B's
     sa, sb = aliased(Score), aliased(Score)
@@ -139,15 +194,92 @@ async def compare_scores(db: AsyncSession, run_a: uuid.UUID, run_b: uuid.UUID) -
             only_a += 1
         elif score_a is None:
             only_b += 1
-        elif (score_a.precision, score_a.recall, score_a.f1) == (
-            score_b.precision,
-            score_b.recall,
-            score_b.f1,
-        ):
+        elif _same_grade(score_a, score_b):
             identical += 1
         else:
             different.append((key, vendor_id, repeat))
     return ScoreComparison(identical, different, only_a, only_b)
+
+
+def _same_grade(a: Score, b: Score) -> bool:
+    metrics = SCORE_METRICS
+    if a.reciprocal_rank is not None and b.reciprocal_rank is not None:
+        metrics += RANK_METRICS
+    return all(getattr(a, m) == getattr(b, m) for m in metrics)
+
+
+@dataclass(frozen=True)
+class RankingStability:
+    """How alike a vendor's result lists are. 1 = same pages, 0 = none shared."""
+
+    vendor_id: str
+    pairs: int  # pairs of responses to the same question
+    url_overlap: float  # mean share of pages in common, order ignored
+    rbo: float  # mean rank-biased overlap: the top ranks count more
+
+
+async def ranking_stability(
+    db: AsyncSession, run_a: uuid.UUID, run_b: uuid.UUID
+) -> list[RankingStability]:
+    """Per vendor: did run B return the same pages as run A?
+
+    Needs no gold answer, so it can show a vendor change that has not moved
+    the score yet. Pairs trials like compare_scores(); a trial that failed in
+    either run is left out. A replay always gives 1.0: same recordings.
+    """
+    a, b = await _result_urls(db, run_a), await _result_urls(db, run_b)
+    pairs = defaultdict(list)
+    for key in a.keys() & b.keys():
+        pairs[key[1]].append((a[key], b[key]))
+    return _stability(pairs)
+
+
+async def repeat_stability(db: AsyncSession, run_id: uuid.UUID) -> list[RankingStability]:
+    """Per vendor: how alike are the repeats of one question WITHIN a run?
+
+    This is the vendor's normal noise. A change between two runs means
+    something only if it is bigger than this. Empty if the run has one repeat.
+    """
+    repeats = await db.scalar(select(func.max(Trial.repeat_index)).where(Trial.run_id == run_id))
+    if (repeats or 0) < 2:
+        return []  # don't load every response for nothing
+    by_question = defaultdict(list)
+    for (question_id, vendor_id, _), urls in (await _result_urls(db, run_id)).items():
+        by_question[question_id, vendor_id].append(urls)
+    pairs = defaultdict(list)
+    for (_, vendor_id), responses in by_question.items():
+        pairs[vendor_id] += combinations(responses, 2)
+    return _stability(pairs)
+
+
+async def _result_urls(
+    db: AsyncSession, run_id: uuid.UUID
+) -> dict[tuple[uuid.UUID, str, int], list[str]]:
+    """{(question, vendor, repeat): result URLs in rank order}, succeeded trials only."""
+    rows = await db.execute(
+        select(Trial.question_id, Trial.vendor_id, Trial.repeat_index, Cassette.response_body)
+        .join(Cassette, Cassette.id == Trial.cassette_id)
+        .where(Trial.run_id == run_id, Trial.status == TrialStatus.SUCCEEDED)
+    )
+    return {
+        (question_id, vendor_id, repeat): [
+            r.url for r in get_adapter(vendor_id).parse_response(json.loads(body))
+        ]
+        for question_id, vendor_id, repeat, body in rows
+    }
+
+
+def _stability(pairs: dict[str, list[tuple[list[str], list[str]]]]) -> list[RankingStability]:
+    return [
+        RankingStability(
+            vendor_id=vendor_id,
+            pairs=len(lists),
+            url_overlap=fmean(url_overlap(a, b) for a, b in lists),
+            rbo=fmean(rbo(a, b) for a, b in lists),
+        )
+        for vendor_id, lists in sorted(pairs.items())
+        if lists
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -159,23 +291,69 @@ def _num(x: float | None) -> str:
     return "-" if x is None else f"{x:.3f}"
 
 
+def _tokens(chars: float | None) -> str:
+    return "-" if chars is None else f"{chars / CHARS_PER_TOKEN:.0f}"
+
+
+def stability_text(rows: list[RankingStability], title: str) -> str:
+    """The ranking-stability table, or "" if there is nothing to compare."""
+    if not rows:
+        return ""
+    lines = [title, f"{'vendor':<10} {'pairs':>6} {'overlap':>8} {'RBO':>6}"]
+    lines += [
+        f"{r.vendor_id:<10} {r.pairs:>6} {_num(r.url_overlap):>8} {_num(r.rbo):>6}" for r in rows
+    ]
+    return "\n".join(lines)
+
+
 async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
-    """The per-vendor table + failure lines of a run, as printable text."""
+    """The per-vendor tables + failure lines of a run, as printable text."""
+    summary = await vendor_summary(db, run_id)
     lines = [
         f"Report for run {run_id}",
         f"{'vendor':<10} {'unit':<9} {'trials':>6} {'ok':>4} {'fail':>4} {'skip':>4} "
-        f"{'P':>6} {'R':>6} {'F1':>6} {'p50 ms':>7}",
+        f"{'P':>6} {'R':>6} {'F1':>6} {'hit@1':>6} {'hit@3':>6} {'hit@5':>6} "
+        f"{'MRR':>6} {'nDCG@5':>6}",
     ]
-    for r in await vendor_summary(db, run_id):
-        latency = "-" if r.p50_latency_ms is None else f"{r.p50_latency_ms:.0f}"
+    for r in summary:
         lines.append(
             f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} {r.trials:>6} {r.succeeded:>4} "
             f"{r.failed:>4} {r.skipped:>4} {_num(r.precision):>6} {_num(r.recall):>6} "
-            f"{_num(r.f1):>6} {latency:>7}"
+            f"{_num(r.f1):>6} {_num(r.hit_at_1):>6} {_num(r.hit_at_3):>6} "
+            f"{_num(r.hit_at_5):>6} {_num(r.mrr):>6} {_num(r.ndcg_at_5):>6}"
         )
+    lines += [
+        "",
+        f"{'vendor':<10} {'unit':<9} {'ok %':>6} {'p50 ms':>7} {'p95 ms':>7} "
+        f"{'~tokens':>8} {'~to answer':>10} {'$/correct':>10}",
+    ]
+    for r in summary:
+        p50, p95 = (
+            "-" if ms is None else f"{ms:.0f}" for ms in (r.p50_latency_ms, r.p95_latency_ms)
+        )
+        ok = "-" if r.success_rate is None else f"{100 * r.success_rate:.1f}"
+        usd = "-" if r.usd_per_correct is None else f"{r.usd_per_correct:.4f}"
+        lines.append(
+            f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} {ok:>6} {p50:>7} {p95:>7} "
+            f"{_tokens(r.context_chars):>8} {_tokens(r.chars_to_answer):>10} {usd:>10}"
+        )
+    noise = stability_text(
+        await repeat_stability(db, run_id), "Same pages between repeats (normal noise):"
+    )
+    if noise:
+        lines += ["", noise]
     for f in await failures(db, run_id):
         lines.append(f"  FAILED {f.vendor_id}: {f.count} × {f.error_kind} (e.g. {f.example})")
-    lines.append("Means are over scored trials; URL questions cap precision at 1/k (Score.md §10).")
+    lines += [
+        "",
+        "Means are over scored trials; URL questions cap precision at 1/k (Score.md §10).",
+        f"~tokens = characters / {CHARS_PER_TOKEN}. ~to answer: only trials that found one.",
+    ]
+    if any(r.f1 is not None and r.mrr is None for r in summary):
+        lines.append(
+            "'-' in the ranking and token columns: graded before they existed. "
+            f"Free fix: searchdrift run replay {run_id}"
+        )
     return "\n".join(lines)
 
 

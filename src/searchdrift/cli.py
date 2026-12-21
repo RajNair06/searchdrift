@@ -25,16 +25,23 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from searchdrift import pipeline
 from searchdrift.config import get_settings
 from searchdrift.db import open_database
+from searchdrift.enums import RunMode, RunStatus
 from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
 from searchdrift.ledger import BudgetExceededError
-from searchdrift.report import compare_scores, comparison_text, report_text
+from searchdrift.report import (
+    compare_scores,
+    comparison_text,
+    ranking_stability,
+    report_text,
+    stability_text,
+)
 from searchdrift.runner import RunError, new_worker_id, trial_counts
 from searchdrift.vendors import adapter_ids
 
 app = typer.Typer(no_args_is_help=True, help="Benchmark search APIs against a frozen gold set.")
 goldset_app = typer.Typer(no_args_is_help=True, help="Load, freeze and list gold sets.")
 vendors_app = typer.Typer(no_args_is_help=True, help="Sync vendors.yaml; kill switch.")
-run_app = typer.Typer(no_args_is_help=True, help="Estimate, execute, replay, inspect runs.")
+run_app = typer.Typer(no_args_is_help=True, help="List, estimate, execute, replay, inspect runs.")
 app.add_typer(goldset_app, name="goldset")
 app.add_typer(vendors_app, name="vendors")
 app.add_typer(run_app, name="run")
@@ -249,6 +256,36 @@ async def run_execute(run_id: uuid.UUID) -> int:
         return await _execute_with_progress(sessionmaker, run_id)
 
 
+@run_app.command("list")
+@command
+async def run_list(
+    limit: Annotated[int, typer.Option("--limit", "-n", min=1, help="How many runs")] = 20,
+    mode: Annotated[RunMode | None, typer.Option(help="Only live or only replay runs")] = None,
+    status: Annotated[RunStatus | None, typer.Option(help="Only runs with this status")] = None,
+) -> None:
+    """Past runs, newest first: find the RUN_ID the other commands need."""
+    async with _db() as db:
+        rows = await pipeline.list_runs(db, limit, mode, status)
+    if not rows:
+        typer.echo("No runs found.")
+        return
+    typer.echo(
+        f"{'run id':<36}  {'created':<16} {'mode':<6} {'status':<9} {'gold':<5} {'reps':>4} "
+        f"{'ok/trials':>9}  {'replay of':<9} vendors"
+    )
+    for r in rows:
+        ok = f"{r.succeeded}/{r.trials}"
+        source = str(r.replay_from_run_id)[:8] if r.replay_from_run_id else "-"
+        created = f"{r.created_at.astimezone():%Y-%m-%d %H:%M}"  # the reader's own time zone
+        typer.echo(
+            f"{r.id}{'*' if r.needs_replay else ' '} {created} {r.mode:<6} {r.status:<9} "
+            f"{f'v{r.gold_set_version}':<5} {r.repeats:>4} {ok:>9}  {source:<9} "
+            f"{','.join(r.vendors)}"
+        )
+    if any(r.needs_replay for r in rows):
+        typer.echo("* no ranking metrics (older grades): `run replay RUN_ID` adds them, free")
+
+
 @run_app.command("show")
 @command
 async def run_show(run_id: uuid.UUID) -> None:
@@ -267,7 +304,7 @@ async def run_show(run_id: uuid.UUID) -> None:
 @run_app.command("report")
 @command
 async def run_report(run_id: uuid.UUID) -> None:
-    """Per-vendor precision / recall / F1 and failures of a run."""
+    """Per-vendor quality, ranking, latency, text size, cost and failures of a run."""
     async with _db() as db:
         await pipeline.get_run(db, run_id)  # NotFoundError instead of an empty table
         typer.echo(await report_text(db, run_id))
@@ -287,10 +324,13 @@ async def run_replay(run_id: uuid.UUID) -> int:
 @run_app.command("compare")
 @command
 async def run_compare(run_a: uuid.UUID, run_b: uuid.UUID) -> int:
-    """Compare two runs' scores trial by trial (exact equality)."""
+    """Compare two runs' scores trial by trial (exact), and the pages they returned."""
     async with _db() as db:
         result = await compare_scores(db, run_a, run_b)
+        stability = await ranking_stability(db, run_a, run_b)
     typer.echo(comparison_text(result, "A", "B"))
+    if stability:
+        typer.echo("\n" + stability_text(stability, "Same pages in A and B (1 = identical):"))
     return 1 if (result.different or result.only_in_a or result.only_in_b) else 0
 
 

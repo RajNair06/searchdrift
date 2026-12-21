@@ -469,7 +469,7 @@ class LedgerEntry(Base):
 
 
 class Score(Base):
-    """The grade of one trial: precision, recall and F1 against the gold answer.
+    """The grade of one trial against the gold answer (metrics: scoring.ScoreResult).
 
     Derived from the cassette + frozen question + scorer code. Stored because
     reports and drift tests need SQL aggregates (avg per vendor), not a
@@ -491,6 +491,12 @@ class Score(Base):
     precision: Mapped[float] = mapped_column(Double)
     recall: Mapped[float] = mapped_column(Double)
     f1: Mapped[float] = mapped_column(Double)
+    # Added 2026-12-21. NULL = graded before these metrics existed. Old grades
+    # are never rewritten: replay the run to get them (Score.md §6).
+    reciprocal_rank: Mapped[float | None] = mapped_column(Double)
+    ndcg_at_5: Mapped[float | None] = mapped_column(Double)
+    context_chars: Mapped[int | None] = mapped_column(Integer)
+    chars_to_answer: Mapped[int | None] = mapped_column(Integer)  # also NULL: no answer found
     # Evidence: {"gold": [indexes found], "ranks": [ranks of relevant results]}
     matched: Mapped[dict] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
@@ -503,4 +509,14 @@ class Score(Base):
         CheckConstraint("precision BETWEEN 0 AND 1", name="ck_scores_precision_range"),
         CheckConstraint("recall BETWEEN 0 AND 1", name="ck_scores_recall_range"),
         CheckConstraint("f1 BETWEEN 0 AND 1", name="ck_scores_f1_range"),
+        CheckConstraint("reciprocal_rank BETWEEN 0 AND 1", name="ck_scores_reciprocal_rank_range"),
+        CheckConstraint("ndcg_at_5 BETWEEN 0 AND 1", name="ck_scores_ndcg_at_5_range"),
+        CheckConstraint(
+            "chars_to_answer BETWEEN 0 AND context_chars", name="ck_scores_chars_to_answer_range"
+        ),
+        # All of the 2026-12-21 metrics or none: a half-graded row is a bug.
+        CheckConstraint(
+            "num_nulls(reciprocal_rank, ndcg_at_5, context_chars) IN (0, 3)",
+            name="ck_scores_rank_metrics_together",
+        ),
     )

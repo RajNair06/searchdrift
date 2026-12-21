@@ -9,7 +9,7 @@ adapter.
 import json
 
 import pytest
-from sqlalchemy import event, func, select
+from sqlalchemy import event, func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from searchdrift.models import Cassette, GoldSet, Question, Run, Score, Trial, Vendor
@@ -88,6 +88,9 @@ async def test_score_trial_writes_row(db):
     assert row.precision == 0.5 and row.recall == 1.0
     assert row.f1 == pytest.approx(2 / 3)
     assert row.matched == {"gold": [0], "ranks": [1]}
+    assert (row.reciprocal_rank, row.ndcg_at_5) == (1.0, 1.0)
+    first, second = (len(x["title"] + x["content"]) for x in TAVILY_BODY["results"])
+    assert (row.chars_to_answer, row.context_chars) == (first, first + second)
     assert grade.f1 == row.f1
 
 
@@ -97,9 +100,18 @@ async def test_score_trial_twice_keeps_one_row(db):
     trial = await _add_trial(db, run, question, 1)
 
     await score_trial(db, trial.id)
+    # As if graded before the rank metrics existed: a re-score must fill them.
+    old = {"reciprocal_rank": None, "ndcg_at_5": None, "context_chars": None}
+    await db.execute(
+        update(Score).where(Score.trial_id == trial.id).values(chars_to_answer=None, **old)
+    )
     await score_trial(db, trial.id)
 
     assert await _score_count(db, run) == 1
+    row = await db.scalar(
+        select(Score).where(Score.trial_id == trial.id).execution_options(populate_existing=True)
+    )
+    assert row.reciprocal_rank == 1.0 and row.chars_to_answer is not None
 
 
 async def test_score_trial_rejects_failed_trial(db):
@@ -169,6 +181,26 @@ async def test_score_run_empty_run(db):
 # ---------------------------------------------------------------------------
 # Table constraints
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"reciprocal_rank": 1.5, "ndcg_at_5": 1.0, "context_chars": 10},
+        {"reciprocal_rank": 1.0, "ndcg_at_5": 1.5, "context_chars": 10},
+        {"reciprocal_rank": 1.0, "ndcg_at_5": 1.0, "context_chars": 10, "chars_to_answer": 11},
+        {"reciprocal_rank": 1.0},  # half-graded: all of these metrics or none
+    ],
+)
+async def test_bad_rank_metrics_rejected(db, bad):
+    run, question = await _make_run(db, 88809)
+    trial = await _add_trial(db, run, question, 1)
+
+    with pytest.raises(IntegrityError):
+        async with db.begin_nested():
+            db.add(Score(trial_id=trial.id, precision=1.0, recall=1.0, f1=1.0,
+                         matched={"gold": [], "ranks": []}, **bad))
+            await db.flush()
 
 
 async def test_score_out_of_range_rejected(db):

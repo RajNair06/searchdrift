@@ -15,7 +15,7 @@ from dataclasses import asdict
 from decimal import Decimal
 from typing import Annotated
 
-from fastapi import FastAPI, Header, Request, Response, status
+from fastapi import FastAPI, Header, Query, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -23,7 +23,15 @@ from sqlalchemy import text
 from searchdrift import pipeline
 from searchdrift.config import get_settings
 from searchdrift.db import DB, make_engine, make_sessionmaker
-from searchdrift.report import ScoreComparison, compare_scores, failures, vendor_summary
+from searchdrift.enums import RunMode, RunStatus
+from searchdrift.report import (
+    RankingStability,
+    compare_scores,
+    failures,
+    ranking_stability,
+    repeat_stability,
+    vendor_summary,
+)
 from searchdrift.runner import RunError
 
 
@@ -163,6 +171,17 @@ async def create_run(
     return await pipeline.get_run(db, run.id)
 
 
+@app.get("/runs")
+async def list_runs(
+    db: DB,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    mode: RunMode | None = None,
+    status: RunStatus | None = None,
+) -> list[pipeline.RunListItem]:
+    """Past runs, newest first."""
+    return await pipeline.list_runs(db, limit, mode, status)
+
+
 @app.get("/runs/{run_id}")
 async def get_run(run_id: uuid.UUID, db: DB) -> pipeline.RunInfo:
     return await pipeline.get_run(db, run_id)
@@ -172,22 +191,35 @@ class ReportOut(BaseModel):
     run_id: uuid.UUID
     vendors: list[dict]
     failures: list[dict]
+    repeat_stability: list[RankingStability]  # empty if the run has one repeat
 
 
 @app.get("/runs/{run_id}/report")
 async def run_report(run_id: uuid.UUID, db: DB) -> ReportOut:
-    """Per-vendor P/R/F1 (by scoring unit; scoring_unit null = all) and failures."""
+    """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures."""
     await pipeline.get_run(db, run_id)  # 404 instead of an empty report
     return ReportOut(
         run_id=run_id,
         vendors=[asdict(r) for r in await vendor_summary(db, run_id)],
         failures=[asdict(f) for f in await failures(db, run_id)],
+        repeat_stability=await repeat_stability(db, run_id),
     )
 
 
+class CompareOut(BaseModel):
+    identical: int
+    different: list[tuple[str, str, int]]
+    only_in_a: int
+    only_in_b: int
+    ranking_stability: list[RankingStability]
+
+
 @app.get("/runs/{run_a}/compare/{run_b}")
-async def compare_runs(run_a: uuid.UUID, run_b: uuid.UUID, db: DB) -> ScoreComparison:
-    """Pair the two runs' trials and compare scores exactly (replay check)."""
+async def compare_runs(run_a: uuid.UUID, run_b: uuid.UUID, db: DB) -> CompareOut:
+    """Pair the two runs' trials: scores compared exactly, and how alike the pages are."""
     await pipeline.get_run(db, run_a)
     await pipeline.get_run(db, run_b)
-    return await compare_scores(db, run_a, run_b)
+    return CompareOut(
+        **asdict(await compare_scores(db, run_a, run_b)),
+        ranking_stability=await ranking_stability(db, run_a, run_b),
+    )

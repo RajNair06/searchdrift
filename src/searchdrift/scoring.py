@@ -6,7 +6,8 @@ This module has two layers:
 1. Canonicalisation: make "the same thing" compare equal.
    - Text: normalize_text() + mentions() for entity questions.
    - URLs: canonical_url() + url_matches() for URL questions.
-2. Scoring: score_results() gives precision / recall / F1 for one trial.
+2. Scoring: score_results() grades one trial: precision / recall / F1, ranking
+   quality (reciprocal rank, nDCG@5) and how much text the reader must read.
 
 Everything here is a pure function: same input → same output, no I/O.
 That is what makes a score reproducible.
@@ -15,6 +16,7 @@ That is what makes a score reproducible.
 import re
 import unicodedata
 from dataclasses import dataclass
+from math import log2
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from searchdrift.enums import ScoringUnit
@@ -24,6 +26,10 @@ from searchdrift.vendors.types import SearchResult
 # Same for every vendor; see Score.md §4.1. Changing it changes scores, and
 # shows up in Run.code_version.
 TEXT_LIMIT = 500
+
+# nDCG looks at the results ranked 1 to this. Part of the metric's name
+# (ndcg_at_5), so it is a constant and not the run's k.
+NDCG_DEPTH = 5
 
 # ---------------------------------------------------------------------------
 # Text (entity questions)
@@ -147,6 +153,14 @@ class ScoreResult:
     relevant_ranks: vendor ranks of the results that were relevant.
     Both are kept as evidence: a human can check a grade, and week 5 can
     explain why a question's score moved.
+
+    reciprocal_rank: 1 / rank of the first relevant result, 0 if none.
+        hit@k is not a field: it is exactly "reciprocal_rank >= 1/k".
+    ndcg_at_5:       are the gold items found early? See _ndcg().
+    context_chars:   characters of title + text in the whole response, uncut:
+        what an app pays its LLM to read.
+    chars_to_answer: the same, counted from the top to the end of the first
+        relevant result. None if there is none.
     """
 
     precision: float
@@ -154,6 +168,10 @@ class ScoreResult:
     f1: float
     matched_gold: tuple[int, ...]
     relevant_ranks: tuple[int, ...]
+    reciprocal_rank: float
+    ndcg_at_5: float
+    context_chars: int
+    chars_to_answer: int | None
 
 
 def entity_text(result: SearchResult, text_limit: int = TEXT_LIMIT) -> str:
@@ -189,6 +207,29 @@ def _dedupe(results: list[SearchResult]) -> list[SearchResult]:
     return unique
 
 
+def _ndcg(gains: list[tuple[int, int]], scoring_unit: ScoringUnit, gold_count: int) -> float:
+    """nDCG@5 where only NEW gold items count (Score.md §4.5).
+
+    gains: (rank, gold items found for the first time at that rank).
+
+    DCG  = Σ gain / log2(rank + 1): the same find is worth less further down.
+    nDCG = DCG / the DCG of a perfect response, so 1.0 = nothing could be better.
+
+    The perfect response depends on the scoring unit. One text can mention
+    every entity, so all of them at rank 1 is possible. One result is only one
+    URL, so the best is one gold page per rank.
+    """
+    if scoring_unit == ScoringUnit.ENTITIES:
+        ideal = float(gold_count)  # all at rank 1, and log2(1 + 1) = 1
+    else:
+        # A page is one find, even if two overlapping gold URLs match it.
+        # Without this cap the score could go above 1.
+        gains = [(rank, min(new, 1)) for rank, new in gains]
+        ideal = sum(1 / log2(i + 1) for i in range(1, min(gold_count, NDCG_DEPTH) + 1))
+    dcg = sum(new / log2(rank + 1) for rank, new in gains if rank <= NDCG_DEPTH)
+    return dcg / ideal
+
+
 def score_results(
     results: list[SearchResult],
     scoring_unit: ScoringUnit,
@@ -200,6 +241,10 @@ def score_results(
     precision = relevant results / results returned (after dedupe)
     recall    = gold items found in any result / total gold items
     F1        = 2PR / (P + R), or 0 if P + R = 0
+    The ranking and text-size metrics are described on ScoreResult.
+
+    Ranks are the vendor's own ranks, duplicates included: a repeated page
+    really does push the next one down, and its text really is read again.
 
     A result is relevant if it matches at least one gold item:
     - "entities": its title + first text_limit chars mention any alias
@@ -217,10 +262,11 @@ def score_results(
     unique = _dedupe(results)
     if not unique:
         # 0 results is a vendor answer ("nothing"), and it scores 0.
-        return ScoreResult(0.0, 0.0, 0.0, (), ())
+        return ScoreResult(0.0, 0.0, 0.0, (), (), 0.0, 0.0, 0, None)
 
     found: set[int] = set()
     relevant_ranks: list[int] = []
+    gains: list[tuple[int, int]] = []  # (rank, gold items seen for the first time)
 
     for result in unique:
         if scoring_unit == ScoringUnit.ENTITIES:
@@ -235,11 +281,15 @@ def score_results(
 
         if hits:
             relevant_ranks.append(result.rank)
+            gains.append((result.rank, len(hits - found)))
             found |= hits  # one result can find several gold items
 
     precision = len(relevant_ranks) / len(unique)
     recall = len(found) / len(gold)
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+    first = min(relevant_ranks, default=None)
+    sizes = [(result.rank, len(result.title) + len(result.text)) for result in results]
 
     return ScoreResult(
         precision=precision,
@@ -247,4 +297,8 @@ def score_results(
         f1=f1,
         matched_gold=tuple(sorted(found)),
         relevant_ranks=tuple(relevant_ranks),
+        reciprocal_rank=1 / first if first else 0.0,
+        ndcg_at_5=_ndcg(gains, scoring_unit, len(gold)),
+        context_chars=sum(size for _, size in sizes),
+        chars_to_answer=sum(size for rank, size in sizes if rank <= first) if first else None,
     )

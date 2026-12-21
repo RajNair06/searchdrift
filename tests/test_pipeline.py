@@ -4,14 +4,16 @@ Helpers come from test_runner.py: frozen gold sets with 2 questions, and
 vendor rows with a controllable budget and cost.
 """
 
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select
-from test_runner import _gold_set, _vendors
+from sqlalchemy import func, select, update
+from test_runner import _gold_set, _live_then_replay, _vendors
 
 from searchdrift import pipeline
-from searchdrift.models import Run, Trial
+from searchdrift.enums import RunMode, RunStatus
+from searchdrift.models import Run, Score, Trial
 from searchdrift.pipeline import ConflictError, NotFoundError, RunRequest
 from searchdrift.runner import create_run
 
@@ -117,3 +119,29 @@ async def test_get_run_unknown_is_not_found(db):
 
     with pytest.raises(NotFoundError):
         await pipeline.get_run(db, uuid.uuid4())
+
+
+async def test_list_runs_newest_first_with_counts_and_filters(db):
+    live, replay = await _live_then_replay(db, 77820)
+    # One test = one transaction = one now(): set the times apart by hand, in
+    # the future so that real runs in the dev database can't come first.
+    live.created_at = datetime.now(UTC) + timedelta(days=1)
+    replay.created_at = datetime.now(UTC) + timedelta(days=2)
+    await db.flush()
+    in_live = Score.trial_id.in_(select(Trial.id).where(Trial.run_id == live.id))
+    old = {"reciprocal_rank": None, "ndcg_at_5": None, "context_chars": None}
+    await db.execute(update(Score).where(in_live).values(chars_to_answer=None, **old))
+
+    first, second = await pipeline.list_runs(db, limit=2)
+
+    assert (first.id, second.id) == (replay.id, live.id)
+    assert (first.mode, first.replay_from_run_id) == (RunMode.REPLAY, live.id)
+    assert (second.mode, second.replay_from_run_id) == (RunMode.LIVE, None)
+    assert (second.trials, second.succeeded) == (4, 3)  # one Exa 500; scores don't multiply rows
+    assert (first.needs_replay, second.needs_replay) == (False, True)
+    assert second.vendors == ["tavily", "exa"] and second.gold_set_version == 77820
+
+    [only_live] = await pipeline.list_runs(db, limit=1, mode=RunMode.LIVE)
+    assert only_live.id == live.id
+    pending = await pipeline.list_runs(db, limit=100, status=RunStatus.PENDING)
+    assert not {live.id, replay.id} & {r.id for r in pending}

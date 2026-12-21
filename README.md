@@ -165,10 +165,13 @@ uv run searchdrift run report RUN_ID
 ```
 
 ```
-vendor     unit      trials   ok fail skip      P      R     F1  p50 ms
+vendor     unit      trials   ok fail skip      P      R     F1  hit@1  hit@3  hit@5    MRR nDCG@5
 exa        entities      50   50    0    0  …
 exa        urls          50   50    0    0  …
 exa        ALL          100  100    0    0  …
+
+vendor     unit        ok %  p50 ms  p95 ms  ~tokens ~to answer  $/correct
+exa        entities   …
 ```
 
 - **Entity questions** ("Who created Linux?") are scored on whether the
@@ -176,6 +179,16 @@ exa        ALL          100  100    0    0  …
 - **URL questions** ("Where are the official asyncio docs?") are scored on
   whether the results contain the right page. A URL question has one correct
   page, so its precision can't exceed 1/k.
+- **hit@k** is the share of questions with a relevant result in the top k.
+  **MRR** and **nDCG@5** also reward finding it higher up.
+- **~tokens** estimates what your LLM reads per response, and **~to answer**
+  how much of it comes before the end of the first relevant result.
+- **$/correct** is the list price of the calls divided by the questions
+  answered.
+- `run compare A B` also shows how alike the returned pages are (URL overlap
+  and rank-biased overlap). Runs with 2+ repeats show the same between repeats.
+- Runs graded before these metrics existed show `-`. `run replay RUN_ID`
+  re-grades them for free.
 - Failed trials (timeouts, HTTP errors, unreadable responses) are listed
   separately and left out of the averages. A failed trial has no score; it
   doesn't count as 0.
@@ -186,6 +199,7 @@ The scores are averages from a single run, with no error bars. Run
 ### 4. Replay, re-grade and compare (free)
 
 ```bash
+uv run searchdrift run list                    # past runs and their ids (--mode, --status, -n)
 uv run searchdrift run replay RUN_ID           # re-grade from recordings, compare with RUN_ID
 uv run searchdrift run compare RUN_A RUN_B     # trial-by-trial exact comparison
 uv run searchdrift run show RUN_ID             # status, config, trial counts
@@ -217,9 +231,10 @@ uv run uvicorn searchdrift.api.app:app         # http://localhost:8000/docs
 | GET | `/vendors` | Cost, budget, credits used and left, rate limit |
 | POST | `/runs/estimate` | What a live run would spend. Spends nothing. |
 | POST | `/runs` | Creates a live run. It doesn't execute it (see below). |
+| GET | `/runs` | Past runs, newest first (`limit`, `mode`, `status`) |
 | GET | `/runs/{id}` | Status, config, trial counts |
-| GET | `/runs/{id}/report` | Per-vendor P / R / F1 and failures |
-| GET | `/runs/{a}/compare/{b}` | Trial-by-trial score comparison |
+| GET | `/runs/{id}/report` | Per-vendor quality, ranking, latency, text size, cost; failures |
+| GET | `/runs/{a}/compare/{b}` | Trial-by-trial score comparison, and how alike the pages are |
 
 Creating a run needs a spending limit, `max_usd`. A request whose estimate is
 above it is refused with 409. If you send an `Idempotency-Key` header,
@@ -338,7 +353,8 @@ src/searchdrift/
   cassette.py       records and replays vendor calls
   ledger.py         budget check + credit reservation
   ratelimit.py      token bucket per vendor: in Redis, or in memory for one worker
-  scoring.py        precision / recall / F1
+  scoring.py        precision / recall / F1, MRR, nDCG, text size
+  stability.py      how alike two result lists are (URL overlap, RBO)
   vendor_config.py  vendors.yaml loading + sync
   gold.py           gold-set YAML validation (gold_store.py: load + freeze)
 chaos/              chaos test and a fake vendor

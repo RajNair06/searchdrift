@@ -89,6 +89,10 @@ def _score_values(trial_id: uuid.UUID, grade: ScoreResult) -> dict:
         "precision": grade.precision,
         "recall": grade.recall,
         "f1": grade.f1,
+        "reciprocal_rank": grade.reciprocal_rank,
+        "ndcg_at_5": grade.ndcg_at_5,
+        "context_chars": grade.context_chars,
+        "chars_to_answer": grade.chars_to_answer,
         "matched": {"gold": list(grade.matched_gold), "ranks": list(grade.relevant_ranks)},
     }
 
@@ -105,6 +109,7 @@ async def _upsert(db: AsyncSession, values: list[dict]) -> None:
     stmt = insert(Score).values(values)
     stmt = stmt.on_conflict_do_update(
         index_elements=[Score.trial_id],
-        set_={col: stmt.excluded[col] for col in ("precision", "recall", "f1", "matched")},
+        # Every graded column, so a new metric can't be forgotten here.
+        set_={col: stmt.excluded[col] for col in values[0] if col not in ("id", "trial_id")},
     )
     await db.execute(stmt)

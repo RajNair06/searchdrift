@@ -96,4 +96,22 @@ async def test_run_show_report_and_compare(db, client):
     assert show.status_code == 200 and show.json()["gold_set_version"] == 77904
     assert report.status_code == 200 and report.json()["run_id"] == run_id
     assert compare.status_code == 200 and compare.json()["identical"] == 0  # nothing scored yet
+    assert compare.json()["ranking_stability"] == []
+    [row, *_] = report.json()["vendors"]
+    assert {"hit_at_5", "mrr", "ndcg_at_5", "p95_latency_ms", "usd_per_correct"} <= row.keys()
+    assert row["success_rate"] is None  # nothing finished: no division by zero
     assert missing.status_code == 404
+
+
+async def test_list_runs(db, client):
+    await _vendors(db, "tavily")
+    await _gold_set(db, 77920)
+    run_id = (await client.post("/runs", json=_body(77920))).json()["id"]
+
+    listed = await client.get("/runs", params={"status": "pending", "mode": "live", "limit": 100})
+    typo = await client.get("/runs", params={"mode": "liv"})
+    too_many = await client.get("/runs", params={"limit": 101})
+
+    row = next(r for r in listed.json() if r["id"] == run_id)
+    assert (row["trials"], row["succeeded"], row["needs_replay"]) == (2, 0, False)
+    assert typo.status_code == 422 and too_many.status_code == 422

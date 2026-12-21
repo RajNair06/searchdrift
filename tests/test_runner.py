@@ -25,6 +25,8 @@ from searchdrift.report import (
     compare_scores,
     comparison_text,
     failures,
+    ranking_stability,
+    repeat_stability,
     report_text,
     vendor_summary,
 )
@@ -666,7 +668,14 @@ async def test_vendor_summary_and_failures(db):
     assert (tavily.trials, tavily.succeeded, tavily.failed, tavily.skipped) == (2, 2, 0, 0)
     assert tavily.f1 == pytest.approx(0.5)  # mean of 1.0 (relevant) and 0.0
     assert tavily.p50_latency_ms == 42
+    assert tavily.p95_latency_ms == 42
+    # One of the two trials has the answer, at rank 1.
+    assert (tavily.hit_at_1, tavily.hit_at_3, tavily.hit_at_5) == (0.5, 0.5, 0.5)
+    assert (tavily.mrr, tavily.ndcg_at_5, tavily.success_rate) == (0.5, 0.5, 1.0)
+    assert tavily.usd_per_correct == pytest.approx(0.02)  # 2 calls × $0.01 / 1 correct
     exa = rows[("exa", None)]
+    assert exa.success_rate == 0.5
+    assert exa.usd_per_correct == pytest.approx(0.02)  # the failed call is paid for too
     assert (exa.trials, exa.succeeded, exa.failed) == (2, 1, 1)
     assert exa.f1 == pytest.approx(1.0)  # the failed trial has no score: not a 0
     [failure] = await failures(db, live.id)
@@ -696,6 +705,54 @@ async def test_compare_scores_catches_a_difference(db):
     assert (result.identical, result.only_in_a, result.only_in_b) == (1, 1, 0)
 
 
+async def test_old_grades_compare_on_the_metrics_they_have(db):
+    """A run graded before the rank metrics: not a mismatch, and the report says so."""
+    live, replay = await _live_then_replay(db, 77723)
+    in_live = Score.trial_id.in_(select(Trial.id).where(Trial.run_id == live.id))
+    await db.execute(
+        update(Score)
+        .where(in_live)
+        .values(reciprocal_rank=None, ndcg_at_5=None, context_chars=None, chars_to_answer=None)
+    )
+
+    assert await compare_scores(db, live.id, replay.id) == ScoreComparison(3, [], 0, 0)
+    assert (await vendor_summary(db, live.id))[0].hit_at_1 is None
+    assert f"searchdrift run replay {live.id}" in await report_text(db, live.id)
+    assert "run replay" not in await report_text(db, replay.id)
+
+
+async def test_compare_scores_catches_a_rank_metric_difference(db):
+    live, replay = await _live_then_replay(db, 77724)
+    changed = await _trial(db, replay.id, "linux-creator", "tavily")
+    await db.execute(update(Score).where(Score.trial_id == changed.id).values(ndcg_at_5=0.9))
+
+    result = await compare_scores(db, live.id, replay.id)
+
+    assert result.different == [("linux-creator", "tavily", 1)]
+
+
+async def test_ranking_stability_between_runs_and_repeats(db):
+    """Repeat 2 returns another page for one question; the other run changes nothing."""
+    await _vendors(db, "tavily")
+    gold_set = await _gold_set(db, 77725)
+    other = json.dumps({"results": [{"url": "https://b.example", "title": "B", "content": "x"}]})
+    moved = {("linux-creator", "tavily", 2): (200, other)}
+    a = await _source_run(db, gold_set, ["tavily"], repeats=2, override=moved)
+    b = await _source_run(db, gold_set, ["tavily"], repeats=2)
+    failed = await _source_run(
+        db, gold_set, ["tavily"], override={("linux-creator", "tavily", 1): None}
+    )
+
+    [between] = await ranking_stability(db, a.id, b.id)
+    assert (between.pairs, between.url_overlap, between.rbo) == (4, 0.75, 0.75)
+    [within] = await repeat_stability(db, a.id)  # 2 questions, 1 pair each, one differs
+    assert (within.pairs, within.url_overlap, within.rbo) == (2, 0.5, 0.5)
+    [partial] = await ranking_stability(db, a.id, failed.id)
+    assert partial.pairs == 1  # the failed trial is left out, not counted as "changed"
+    assert await repeat_stability(db, failed.id) == []  # one repeat: no noise to measure
+    assert "normal noise" in await report_text(db, a.id)
+
+
 async def test_replay_run_of_a_replay_serves_the_same_recordings(db):
     """replay_run copies the config; a replay's trials point at the same
     cassettes, so replaying a replay reproduces the original scores too."""
@@ -722,6 +779,8 @@ async def test_report_and_comparison_text(db):
     diff = comparison_text(ScoreComparison(1, [("q", "exa", 1)], 2, 0), "live", "replay")
 
     assert "tavily     ALL" in text and "FAILED exa: 1 × http_error" in text
+    for column in ("hit@1", "MRR", "nDCG@5", "p95 ms", "~tokens", "$/correct"):
+        assert column in text
     assert same == "3 scores identical"
     assert diff.splitlines() == [
         "1 scores identical",

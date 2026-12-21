@@ -16,6 +16,7 @@ from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -31,7 +32,7 @@ from searchdrift.enums import GoldSetStatus, RunMode, RunStatus, TrialStatus
 from searchdrift.gold import load_gold_file
 from searchdrift.gold_store import freeze_gold_set, sync_gold_set
 from searchdrift.ledger import credits_used
-from searchdrift.models import GoldSet, Question, Run, Vendor
+from searchdrift.models import GoldSet, Question, Run, Score, Trial, Vendor
 from searchdrift.ratelimit import Limiter, LocalRateLimiter, RateLimiter, bucket_shape
 from searchdrift.report import ScoreComparison, compare_scores
 from searchdrift.runner import (
@@ -408,6 +409,74 @@ async def replay_and_compare(db: AsyncSession, run_id: uuid.UUID) -> tuple[Run, 
         raise NotFoundError(f"Run {run_id} not found")
     replay = await replay_run(db, run_id)
     return replay, await compare_scores(db, run_id, replay.id)
+
+
+@dataclass(frozen=True)
+class RunListItem:
+    id: uuid.UUID
+    created_at: datetime
+    mode: RunMode
+    status: RunStatus
+    gold_set_version: int
+    vendors: list[str]
+    repeats: int
+    trials: int
+    succeeded: int
+    replay_from_run_id: uuid.UUID | None  # the run a replay re-graded
+    needs_replay: bool  # has grades from before the ranking metrics existed
+
+
+async def list_runs(
+    db: AsyncSession,
+    limit: int = 20,
+    mode: RunMode | None = None,
+    status: RunStatus | None = None,
+) -> list[RunListItem]:
+    """Past runs, newest first."""
+    page = select(Run)
+    if mode is not None:
+        page = page.where(Run.config["mode"].astext == mode.value)
+    if status is not None:
+        page = page.where(Run.status == status)
+    # Cut to `limit` runs BEFORE joining trials, so the counts read only those
+    # runs' trials and not the whole history.
+    page = page.order_by(Run.created_at.desc(), Run.id).limit(limit).subquery()
+    rows = await db.execute(
+        select(
+            page.c.id,
+            page.c.created_at,
+            page.c.status,
+            page.c.config,
+            GoldSet.version,
+            func.count(Trial.id),
+            func.count(Trial.id).filter(Trial.status == TrialStatus.SUCCEEDED),
+            func.count(Score.id).filter(Score.reciprocal_rank.is_(None)),
+        )
+        .join(GoldSet, GoldSet.id == page.c.gold_set_id)
+        .outerjoin(Trial, Trial.run_id == page.c.id)
+        .outerjoin(Score, Score.trial_id == Trial.id)
+        .group_by(page.c.id, page.c.created_at, page.c.status, page.c.config, GoldSet.version)
+        .order_by(page.c.created_at.desc(), page.c.id)
+    )
+    items = []
+    for run_id, created_at, run_status, raw_config, version, trials, succeeded, old in rows:
+        config = RunConfig.model_validate(raw_config)
+        items.append(
+            RunListItem(
+                id=run_id,
+                created_at=created_at,
+                mode=config.mode,
+                status=run_status,
+                gold_set_version=version,
+                vendors=config.vendors,
+                repeats=config.repeats,
+                trials=trials,
+                succeeded=succeeded,
+                replay_from_run_id=config.replay_from_run_id,
+                needs_replay=old > 0,
+            )
+        )
+    return items
 
 
 @dataclass(frozen=True)

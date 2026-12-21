@@ -109,6 +109,10 @@ SearchDrift hits all three.
 - **Deliverable:** Tier-2 runs complete even when you force the primary provider to fail. Provenance shows which model actually served each call.
 - **Start applying this week**, with SearchDrift's repo, README and blog post #1.
 
+> *Note (2026-12-21): the retrieval metrics (hit@k, MRR, nDCG@5, text size, URL
+> overlap / RBO) were built before week 4 at the user's request. The
+> fundamentals above still have to be learned.*
+
 ### Week 5 — Statistics for evals + DB internals
 
 - **Fundamentals to master:**

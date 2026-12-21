@@ -1,8 +1,8 @@
 # Score
 
 > Status: **locked (2026-11-27)**. Built in week 2 (pure scorer in chunks 3–4,
-> table in chunk 5). **Changed 2026-11-28:** P/R/F1 stored now; rank metrics and
-> consumer profiles planned for later (§4.5, §9, §10).
+> table in chunk 5). **Changed 2026-12-21:** ranking, text-size and stability
+> metrics built (§4.5, §10); consumer profiles come with drift in week 5.
 
 ## 1. What it is
 
@@ -150,22 +150,48 @@ failed trials**. (Trial.md makes the same split between `failed` and a
 
 ### 4.5 Headline metric
 
-*(Changed 2026-11-28, see §10.)* **For now** each scored trial stores
+*(Changed 2026-11-28 and 2026-12-21, see §10.)* Each scored trial stores
 precision, recall and F1. F1 is the default number until the week 5 baseline.
 `entities` and `urls` questions are **reported separately**: with 5 results and
 1 gold URL, precision is at most 0.2, so URL-question F1 is only 0 or 0.33.
 
-**Planned (not built yet):** rank metrics (`hit_at_1`, `hit_at_5`,
-`reciprocal_rank`, `ndcg_at_5`, see §9), so each consumer can choose a profile
-(`rag` = hit@5, `agent` = MRR, `coverage` = recall, `balanced` = F1/nDCG).
-When they arrive, two rules apply:
+**Ranking and text-size metrics (built 2026-12-21, see §10):**
+
+| Metric | Definition | Where |
+|---|---|---|
+| `reciprocal_rank` (mean = MRR) | 1 / rank of the first relevant result, 0 if none | column |
+| hit@1, hit@3, hit@5 | is there a relevant result at rank ≤ k? Exactly `reciprocal_rank >= 1/k` | computed in the report |
+| `ndcg_at_5` | gain at rank i = gold items found **for the first time** there. DCG = Σ gain/log2(i+1), ranks 1–5. IDCG = g for `entities` (one text can mention all), Σ_{i≤min(g,5)} 1/log2(i+1) for `urls` (one page per rank; gain capped at 1) | column |
+| `context_chars` | characters of title + text of all results, **uncut** and with duplicates: what an app pays its LLM to read | column |
+| `chars_to_answer` | the same, from the top to the end of the first relevant result; NULL if none | column |
+| p95 latency, success rate, $ per correct answer | per vendor. Success rate = succeeded / (succeeded + failed). $ per correct = price × (succeeded + failed) / trials with a relevant result | computed in the report |
+| URL overlap, RBO | how alike two result lists are (`stability.py`), between two runs or between repeats of one run | computed from the cassettes |
+
+- **Ranks are the vendor's own**, duplicates included: a repeated page really
+  pushes the next one down.
+- **Characters, not tokens.** Every LLM splits text its own way, so characters
+  are stored (exact) and reports show tokens as characters / 4 (an estimate).
+- **`chars_to_answer` averages only trials that found an answer.** Read it next
+  to hit@5: a vendor that answers only easy questions looks good on it.
+- **$ per correct answer uses today's price** in the vendor row, also for old
+  and replayed runs, and counts failed calls as paid.
+- **RBO** here is cut at the longer list and normalised, with p = 0.8. It is not
+  the RBO_EXT of other tools.
+- **81 of the 100 v1 questions have one gold item.** On those, recall is hit@5
+  (at k = 5) and nDCG only depends on the first relevant rank. So these metrics
+  are not independent evidence. More questions with 3+ gold items would help.
+
+**Profiles (which metric for which consumer; not in code yet):** RAG = hit@5,
+agent that reads the top result = MRR, deep research = recall, voice/chat =
+hit@1, high volume = $ per correct answer. For drift (week 5), two rules apply:
 
 1. **Choose the profile before looking.** Choosing the metric that happens to
    show drift *after* seeing the results gives false alarms.
-2. **The correction counts every metric tested** (Holm/BH, week 5).
+2. **The correction counts every metric tested** (Holm/BH, week 5). The other
+   metrics are shown to explain a change; they don't raise the alarm.
 
-They can be added without new vendor calls: a replay run re-grades the stored
-responses (§6), and `matched.ranks` already keeps the ranks.
+A run graded before 2026-12-21 has NULL in the new columns. A replay run
+re-grades the stored responses at no cost (§6).
 
 Precision and recall also explain *why* a metric moved: "Tavily's F1 dropped
 because recall fell" is a useful report.
@@ -179,6 +205,10 @@ because recall fell" is a useful report.
 | `precision` | DOUBLE PRECISION, CHECK 0–1 | no | Relevant results / results returned. | 2 |
 | `recall` | DOUBLE PRECISION, CHECK 0–1 | no | Gold items found / total gold items. | 2 |
 | `f1` | DOUBLE PRECISION, CHECK 0–1 | no | Balance of P and R. Stored with P and R because the scorer computes all three together, and `avg(f1)` stays a one-line query. | 2 |
+| `reciprocal_rank` | DOUBLE PRECISION, CHECK 0–1 | yes | §4.5. NULL = graded before 2026-12-21 (also for the next two; all three or none, CHECK). | 3 |
+| `ndcg_at_5` | DOUBLE PRECISION, CHECK 0–1 | yes | §4.5. | 3 |
+| `context_chars` | INTEGER | yes | §4.5. | 3 |
+| `chars_to_answer` | INTEGER, CHECK 0–`context_chars` | yes | §4.5. Also NULL when no result was relevant. | 3 |
 | `matched` | JSONB | no | The evidence: `{"gold": [0, 2], "ranks": [1, 3, 4]}`. `gold` = indexes into `question.gold` that were found. `ranks` = ranks of the relevant results. Lets a human check a grade and lets week 5 explain per-question drift. Indexes are stable because the gold set is frozen. | 2 |
 | `created_at` | TIMESTAMPTZ, default now() | no | When the score was computed. | 2 |
 
@@ -230,7 +260,7 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 
 | Idea | When / why not |
 |---|---|
-| Rank metrics: `hit_at_1` (rank-1 result relevant), `hit_at_5` (any relevant in top 5), `reciprocal_rank` (1 / rank of first relevant, 0 if none), `ndcg_at_5` (gain at rank i = gold items found for the first time there; DCG = Σ gain/log2(i+1); IDCG = g for `entities`, Σ_{i≤min(g,5)} 1/log2(i+1) for `urls`) | Planned (decided 2026-11-28, deferred the same day): add as columns + re-grade via replay when consumer profiles are built. |
+| R-precision | Rejected 2026-12-21: with one gold item (81 of 100 questions) it is just hit@1. |
 | Average precision (MAP) | Rejected 2026-11-28: unclear meaning for entity questions (built for "documents = gold items"); `ndcg_at_5` covers the same need. |
 | Graded nDCG (official page = 2, related page = 1) | Needs graded gold: new authoring work for every URL question. |
 | LLM judge score | Week 6 stretch. Its own entity (`JudgeVerdict`), never mixed into this table. |
@@ -257,3 +287,10 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
   table above stays the plan, but chunk 5 builds only precision, recall and
   F1. The four rank metrics moved to §9 with their definitions; they can be
   added later from stored responses at no credit cost.
+- **2026-12-21 — ranking, text-size, operations and stability metrics built
+  (user).** Definitions in §4.5. Two changes from the 2026-11-28 plan:
+  (1) `hit_at_1` / `hit_at_5` are **not columns**: hit@k is exactly
+  `reciprocal_rank >= 1/k`, so storing it would break the derived-data rule, and
+  any k now works. (2) The new columns are nullable with no backfill, so an old
+  run keeps the grade its own code gave it. `compare_scores` compares them only
+  when both runs have them.
