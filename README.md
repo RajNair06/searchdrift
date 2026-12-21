@@ -170,7 +170,7 @@ exa        entities      50   50    0    0  …
 exa        urls          50   50    0    0  …
 exa        ALL          100  100    0    0  …
 
-vendor     unit        ok %  p50 ms  p95 ms  ~tokens ~to answer  $/correct
+vendor     unit        ok %  p50 ms  p95 ms  ~tokens ~to answer      $/hit
 exa        entities   …
 ```
 
@@ -183,8 +183,8 @@ exa        entities   …
   **MRR** and **nDCG@5** also reward finding it higher up.
 - **~tokens** estimates what your LLM reads per response, and **~to answer**
   how much of it comes before the end of the first relevant result.
-- **$/correct** is the list price of the calls divided by the questions
-  answered.
+- **$/hit** is the list price of the calls divided by the hits. A hit is a call
+  with at least one relevant result; it is not a correct final answer.
 - `run compare A B` also shows how alike the returned pages are (URL overlap
   and rank-biased overlap). Runs with 2+ repeats show the same between repeats.
 - Runs graded before these metrics existed show `-`. `run replay RUN_ID`

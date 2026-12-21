@@ -12,8 +12,8 @@
 # cost.credits_per_call  what one search costs in the vendor's OWN unit.
 #                        The ledger reserves this much before every live call.
 # cost.usd_per_call      list price of one search in US dollars. Not billing:
-#                        it makes vendors comparable ($ per query, $ per correct
-#                        answer) and is what an API caller's max_usd is checked against.
+#                        it makes vendors comparable ($ per query, $ per hit)
+#                        and is what an API caller's max_usd is checked against.
 # budget.credits         your own cap, in the same unit as credits_per_call.
 # budget.period          monthly (resets on the 1st, UTC) | total (one-time grant)
 # rate_limit_per_min     shared by every worker. Keep rate + rate // 10 at or

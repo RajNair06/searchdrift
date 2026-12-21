@@ -208,7 +208,7 @@ SearchDrift is also meant to be used by other people, in two forms:
 
 1. **Public drift index.** Our frozen gold set, run on a schedule against
    every MVP vendor. A public page shows, per vendor: score ± CI, drift vs.
-   baseline (significant or not), and cost per correct answer.
+   baseline (significant or not), and cost per hit (a call with at least one relevant result).
    This is the week 7 leaderboard, published every week.
 2. **Open-source CLI, bring your own gold set.** A team writes its own
    gold-set YAML (same format as `goldsets/v1.yaml`), and the same pipeline

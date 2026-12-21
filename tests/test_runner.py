@@ -672,10 +672,10 @@ async def test_vendor_summary_and_failures(db):
     # One of the two trials has the answer, at rank 1.
     assert (tavily.hit_at_1, tavily.hit_at_3, tavily.hit_at_5) == (0.5, 0.5, 0.5)
     assert (tavily.mrr, tavily.ndcg_at_5, tavily.success_rate) == (0.5, 0.5, 1.0)
-    assert tavily.usd_per_correct == pytest.approx(0.02)  # 2 calls × $0.01 / 1 correct
+    assert tavily.usd_per_hit == pytest.approx(0.02)  # 2 calls × $0.01 / 1 hit
     exa = rows[("exa", None)]
     assert exa.success_rate == 0.5
-    assert exa.usd_per_correct == pytest.approx(0.02)  # the failed call is paid for too
+    assert exa.usd_per_hit == pytest.approx(0.02)  # the failed call is paid for too
     assert (exa.trials, exa.succeeded, exa.failed) == (2, 1, 1)
     assert exa.f1 == pytest.approx(1.0)  # the failed trial has no score: not a 0
     [failure] = await failures(db, live.id)
@@ -779,7 +779,7 @@ async def test_report_and_comparison_text(db):
     diff = comparison_text(ScoreComparison(1, [("q", "exa", 1)], 2, 0), "live", "replay")
 
     assert "tavily     ALL" in text and "FAILED exa: 1 × http_error" in text
-    for column in ("hit@1", "MRR", "nDCG@5", "p95 ms", "~tokens", "$/correct"):
+    for column in ("hit@1", "MRR", "nDCG@5", "p95 ms", "~tokens", "$/hit"):
         assert column in text
     assert same == "3 scores identical"
     assert diff.splitlines() == [

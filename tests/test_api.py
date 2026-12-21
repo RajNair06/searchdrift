@@ -98,7 +98,7 @@ async def test_run_show_report_and_compare(db, client):
     assert compare.status_code == 200 and compare.json()["identical"] == 0  # nothing scored yet
     assert compare.json()["ranking_stability"] == []
     [row, *_] = report.json()["vendors"]
-    assert {"hit_at_5", "mrr", "ndcg_at_5", "p95_latency_ms", "usd_per_correct"} <= row.keys()
+    assert {"hit_at_5", "mrr", "ndcg_at_5", "p95_latency_ms", "usd_per_hit"} <= row.keys()
     assert row["success_rate"] is None  # nothing finished: no division by zero
     assert missing.status_code == 404
 

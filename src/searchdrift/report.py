@@ -61,9 +61,10 @@ class VendorSummary:
     # that only answers the easy questions looks good here.
     chars_to_answer: float | None
     success_rate: float | None  # succeeded / (succeeded + failed)
-    # List price of all finished calls / trials with a relevant result. Failed
+    # List price of all finished calls / hits. A hit is a call with at least one
+    # relevant result among its k, not a correct final answer. Failed
     # calls count as paid. Uses today's price, also for old and replayed runs.
-    usd_per_correct: float | None
+    usd_per_hit: float | None
 
 
 async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSummary]:
@@ -78,7 +79,7 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
     status_count = lambda s: func.count().filter(Trial.status == s)  # noqa: E731
     succeeded = status_count(TrialStatus.SUCCEEDED)
     finished = succeeded + status_count(TrialStatus.FAILED)
-    correct = func.count().filter(Score.recall > 0)
+    hits = func.count().filter(Score.recall > 0)
     # hit@k from the reciprocal rank: rank <= k ⟺ 1/rank >= 1/k. An old row's
     # NULL stays NULL here, and avg() skips it.
     hit_at = lambda k: cast(  # noqa: E731
@@ -105,10 +106,10 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
             func.avg(Score.ndcg_at_5),
             cast(func.avg(Score.context_chars), Double),
             cast(func.avg(Score.chars_to_answer), Double),
-            # nullif: 0 finished or 0 correct gives NULL ("-"), not a crash.
+            # nullif: 0 finished or 0 hits gives NULL ("-"), not a crash.
             cast(succeeded, Double) / func.nullif(finished, 0),
             # max(): one vendor per group, so one price.
-            cast(func.max(Vendor.usd_per_call) * finished / func.nullif(correct, 0), Double),
+            cast(func.max(Vendor.usd_per_call) * finished / func.nullif(hits, 0), Double),
         )
         .join(Vendor, Vendor.id == Trial.vendor_id)
         .join(Question, Question.id == Trial.question_id)
@@ -325,14 +326,14 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
     lines += [
         "",
         f"{'vendor':<10} {'unit':<9} {'ok %':>6} {'p50 ms':>7} {'p95 ms':>7} "
-        f"{'~tokens':>8} {'~to answer':>10} {'$/correct':>10}",
+        f"{'~tokens':>8} {'~to answer':>10} {'$/hit':>10}",
     ]
     for r in summary:
         p50, p95 = (
             "-" if ms is None else f"{ms:.0f}" for ms in (r.p50_latency_ms, r.p95_latency_ms)
         )
         ok = "-" if r.success_rate is None else f"{100 * r.success_rate:.1f}"
-        usd = "-" if r.usd_per_correct is None else f"{r.usd_per_correct:.4f}"
+        usd = "-" if r.usd_per_hit is None else f"{r.usd_per_hit:.4f}"
         lines.append(
             f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} {ok:>6} {p50:>7} {p95:>7} "
             f"{_tokens(r.context_chars):>8} {_tokens(r.chars_to_answer):>10} {usd:>10}"

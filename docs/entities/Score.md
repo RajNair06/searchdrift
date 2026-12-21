@@ -164,7 +164,7 @@ precision, recall and F1. F1 is the default number until the week 5 baseline.
 | `ndcg_at_5` | gain at rank i = gold items found **for the first time** there. DCG = Σ gain/log2(i+1), ranks 1–5. IDCG = g for `entities` (one text can mention all), Σ_{i≤min(g,5)} 1/log2(i+1) for `urls` (one page per rank; gain capped at 1) | column |
 | `context_chars` | characters of title + text of all results, **uncut** and with duplicates: what an app pays its LLM to read | column |
 | `chars_to_answer` | the same, from the top to the end of the first relevant result; NULL if none | column |
-| p95 latency, success rate, $ per correct answer | per vendor. Success rate = succeeded / (succeeded + failed). $ per correct = price × (succeeded + failed) / trials with a relevant result | computed in the report |
+| p95 latency, success rate, $ per hit | per vendor. Success rate = succeeded / (succeeded + failed). $ per hit = price × (succeeded + failed) / hits. A hit = a call with ≥ 1 relevant result among its k (the same yes/no as hit@5 when k = 5) | computed in the report |
 | URL overlap, RBO | how alike two result lists are (`stability.py`), between two runs or between repeats of one run | computed from the cassettes |
 
 - **Ranks are the vendor's own**, duplicates included: a repeated page really
@@ -173,7 +173,7 @@ precision, recall and F1. F1 is the default number until the week 5 baseline.
   are stored (exact) and reports show tokens as characters / 4 (an estimate).
 - **`chars_to_answer` averages only trials that found an answer.** Read it next
   to hit@5: a vendor that answers only easy questions looks good on it.
-- **$ per correct answer uses today's price** in the vendor row, also for old
+- **$ per hit uses today's price** in the vendor row, also for old
   and replayed runs, and counts failed calls as paid.
 - **RBO** here is cut at the longer list and normalised, with p = 0.8. It is not
   the RBO_EXT of other tools.
@@ -183,7 +183,7 @@ precision, recall and F1. F1 is the default number until the week 5 baseline.
 
 **Profiles (which metric for which consumer; not in code yet):** RAG = hit@5,
 agent that reads the top result = MRR, deep research = recall, voice/chat =
-hit@1, high volume = $ per correct answer. For drift (week 5), two rules apply:
+hit@1, high volume = $ per hit. For drift (week 5), two rules apply:
 
 1. **Choose the profile before looking.** Choosing the metric that happens to
    show drift *after* seeing the results gives false alarms.
@@ -294,3 +294,6 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
   any k now works. (2) The new columns are nullable with no backfill, so an old
   run keeps the grade its own code gave it. `compare_scores` compares them only
   when both runs have them.
+- **2026-12-21 — `$/correct` renamed `$/hit` (user), API field `usd_per_hit`.**
+  "Correct" sounded like a correct final answer. It only means that the call
+  returned at least one relevant result.
