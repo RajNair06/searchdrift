@@ -15,6 +15,8 @@ FILES = {
     "goldset.yaml": "goldset.yaml",
     ".env.example": "env.example",
     "compose.yaml": "compose.yaml",
+    # Where Claude Code finds skills; any other coding agent can be pointed at it.
+    ".claude/skills/searchdrift-goldset/SKILL.md": "goldset-skill.md",
 }
 
 
@@ -27,5 +29,6 @@ def write_starter_files(folder: Path, force: bool = False) -> dict[str, bool]:
         target = folder / name
         written[name] = force or not target.exists()
         if written[name]:
+            target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text((TEMPLATES / template).read_text())
     return written

@@ -1,8 +1,10 @@
 [project]
 name = "searchdrift"
 version = "0.1.0"
-description = "Benchmarks search APIs over time and detects real drift beyond noise."
+description = "Benchmark search APIs on your own frozen question set, reproducibly and within budget."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Raj Nair", email = "nraj00954@gmail.com" }
 ]

@@ -2,16 +2,12 @@
 
 **Benchmark search APIs on a frozen question set, reproducibly and within budget.**
 
-> 🚧 **Work in progress.** Everything in this README works today. Commands,
-> config fields, database schema and output formats may still change between
-> versions.
-
 AI agents and RAG apps build their answers from what a search API returns.
 SearchDrift asks every search vendor the same hand-written questions, grades
 the results against known correct answers, and stores everything. Runs on
 the same frozen question set can be compared with each other.
 
-## What it does today
+## What it does
 
 - **Benchmarks four vendors:** Tavily, Exa, Serper and Firecrawl. They sit
   behind one adapter interface, and each gets the question text exactly as
@@ -43,16 +39,17 @@ You need Python 3.12, [uv](https://docs.astral.sh/uv/), Docker, and an API
 key for each vendor you want to test.
 
 ```bash
-uv tool install git+https://github.com/RajNair06/searchdrift   # PyPI: coming with v0.1.0
+uv tool install git+https://github.com/RajNair06/searchdrift
 
 mkdir my-search-eval && cd my-search-eval
-searchdrift init                 # vendors.yaml, goldset.yaml, .env.example, compose.yaml
+searchdrift init                 # vendors.yaml, goldset.yaml, .env.example, compose.yaml, agent skill
 docker compose up -d             # Postgres (or point DATABASE_URL at your own)
 searchdrift db upgrade           # create the tables
 
 cp .env.example .env             # add your API keys
 # edit vendors.yaml: your vendors, prices and budgets
 # edit goldset.yaml: your questions and their right answers (see the comments)
+searchdrift goldset check goldset.yaml                     # validate; no database needed
 searchdrift goldset load goldset.yaml --freeze
 
 searchdrift benchmark --max-usd 2                          # estimate, confirm, run, report
@@ -61,16 +58,17 @@ searchdrift run compare-vendors RUN_ID --metric hit_at_1   # who is better, and 
 
 `benchmark` shows the cost before it spends anything and asks you to confirm.
 Every response is recorded, so reports, replays and comparisons afterwards
-are free. Use a direct Postgres URL, not a pooler's (Neon/Supabase "pooled"
-URLs break the advisory locks SearchDrift uses).
+are free. No Docker? Point `DATABASE_URL` at any Postgres: see
+[Use your own Postgres](#use-your-own-postgres).
 
 The rest of this README works from a clone of this repository (`uv run
 searchdrift ...`), which also has our own 100-question gold set.
 
-## Not built yet
+## Results
 
-Later (v0.2): **drift detection**, a frozen baseline and a clear "this vendor
-changed" or "this is normal noise".
+Tavily, Exa, Serper and Firecrawl on our 100-question gold set, with
+intervals, a paired comparison, latency and cost per hit:
+[docs/results/2026-12-v1.md](docs/results/2026-12-v1.md).
 
 ## Requirements
 
@@ -408,9 +406,10 @@ questions:
     verification: HTTP 200 (2026-11-28)
 ```
 
-Then load it:
+Then check and load it:
 
 ```bash
+uv run searchdrift goldset check goldsets/v2.yaml           # validate only; no database needed
 uv run searchdrift goldset load goldsets/v2.yaml            # draft: reload as often as you like
 uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, freeze
 ```
@@ -418,6 +417,69 @@ uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, fr
 - Only frozen gold sets can be run.
 - **Freezing is one-way.** To fix a frozen set, publish a new version.
 - Freezing is refused while any `verification` still contains `UNVERIFIED`.
+
+**Let a coding agent draft it.** `searchdrift init` also writes
+`.claude/skills/searchdrift-goldset/SKILL.md`. Claude Code picks it up on its
+own; point any other agent at the file. The agent turns your real queries
+into questions and answers, marks every answer `UNVERIFIED`, and validates the
+file with `goldset check`. You check each answer and freeze the set: the agent
+is told never to do either.
+
+## Use your own Postgres
+
+Any Postgres works: a local install, Neon, Supabase, RDS. SearchDrift is
+tested on Postgres 17. Put its URL in `.env` and create the tables:
+
+```bash
+# .env
+DATABASE_URL=postgresql://user:password@db.example.com:5432/searchdrift?sslmode=require
+```
+
+```bash
+searchdrift db upgrade
+```
+
+- Paste the URL your provider gives you. `postgresql://` and `sslmode=` are
+  converted to what the asyncpg driver needs (`postgresql+asyncpg://`,
+  `ssl=`). Remove `channel_binding=...` if it is there: asyncpg doesn't
+  support it, and SearchDrift refuses the URL rather than silently drop it.
+- Use the **direct** connection URL, not a pooler's (Neon's `-pooler` host,
+  Supabase's transaction pooler on port 6543). SearchDrift holds Postgres
+  advisory locks, which a transaction pooler breaks.
+- The database holds your budgets, recordings and labels: back it up like
+  any other database you care about.
+- Redis isn't needed with one worker.
+
+## Add a vendor
+
+A vendor is an adapter: a small class that turns a question into the
+vendor's HTTP request, and its JSON response into ranked results. Adding one
+needs a clone of this repository.
+
+1. **Write the adapter**, `src/searchdrift/vendors/myvendor.py`. Copy
+   `serper.py`, the shortest one:
+
+   | Method | Returns |
+   |---|---|
+   | `vendor_id` | `"myvendor"`: the id used everywhere else |
+   | `build_request(query, k)` | `HttpRequest(method, url, headers, body)`. Send the question text unchanged and ask for `k` results. No API key here: requests are hashed to find recordings, and the key must never be recorded. |
+   | `parse_response(json)` | `list[SearchResult(rank, url, title, text)]`. `url` is required (raise `KeyError` without it); a missing title or text becomes `""`, so one odd result doesn't fail the trial. |
+   | `add_auth_headers(headers, key)` | The headers with the vendor's API key added. |
+
+   For `text`, ask the vendor for a snippet or extract chosen for the query,
+   not the whole page: name answers are found in the title and the first 500
+   characters.
+2. **Register it** in `_ADAPTERS` in `src/searchdrift/vendors/__init__.py`.
+3. **Read its key** from the environment: add
+   `myvendor_api_key: SecretStr | None = None` to `Settings` in
+   `src/searchdrift/config.py`. The key goes in `.env` as `MYVENDOR_API_KEY`.
+4. **Declare it** in `vendors.yaml` (cost, budget, rate limit) and run
+   `searchdrift vendors sync`.
+5. **Test it with no network:** save one real response as a fixture and
+   copy `tests/test_serper_adapter.py`.
+6. **Try one live call first:** a gold set with a single question, then
+   `searchdrift benchmark --vendors myvendor`. The response is recorded, so
+   fixing the parser afterwards costs nothing: `searchdrift run replay RUN_ID`.
 
 ## Troubleshooting
 
@@ -431,6 +493,7 @@ uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, fr
 | `Rate limiter unreachable` | Redis isn't running: `docker compose up -d`. With one worker you can also remove `REDIS_URL`. |
 | `Another worker is running. Several workers need Redis` | Set `REDIS_URL` for every worker, or stop the other one. |
 | A table or column is missing | `uv run searchdrift db upgrade` |
+| `asyncpg doesn't support channel_binding` | Remove `channel_binding=...` from `DATABASE_URL`. |
 
 ## Development
 
@@ -472,3 +535,7 @@ vendors.yaml        your vendors, costs and budgets
 
 Python 3.12 · FastAPI · Typer · SQLAlchemy 2.0 (async) · asyncpg · Alembic ·
 PostgreSQL · Redis · httpx · pytest · Docker Compose
+
+## License
+
+MIT. See [LICENSE](LICENSE).

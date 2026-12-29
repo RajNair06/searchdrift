@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+import yaml
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -28,6 +29,7 @@ from searchdrift import pipeline
 from searchdrift.config import get_settings
 from searchdrift.db import open_database, upgrade_database
 from searchdrift.enums import RunMode, RunStatus, ScoringUnit
+from searchdrift.gold import load_gold_file
 from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
 from searchdrift.ledger import BudgetExceededError
 from searchdrift.pooled import build_pools, pooled_recall, pooled_text, save_label, unlabeled
@@ -138,6 +140,8 @@ Next:
   3. cp .env.example .env               then add the API keys of your vendors
   4. edit vendors.yaml                  your vendors, prices and budgets
   5. edit goldset.yaml                  your questions and their right answers
+                                        (or ask a coding agent: .claude/skills/searchdrift-goldset)
+     searchdrift goldset check goldset.yaml
   6. searchdrift goldset load goldset.yaml --freeze
   7. searchdrift benchmark --max-usd 2  estimate, confirm, run live, report
   8. searchdrift run compare-vendors RUN_ID --metric hit_at_1
@@ -179,6 +183,23 @@ async def goldset_load(
     typer.echo(f"GoldSet v{gold_set.version}: {gold_set.status}")
     if gold_set.content_hash:
         typer.echo(f"content_hash = {gold_set.content_hash}")
+
+
+@goldset_app.command("check")
+def goldset_check(path: str) -> None:
+    """Validate a gold-set YAML file. No database needed: safe to run in a loop."""
+    try:
+        gold = load_gold_file(path)
+    except (ValidationError, FileNotFoundError, yaml.YAMLError) as exc:
+        typer.secho(f"Error: {exc}", fg="red", err=True)
+        raise typer.Exit(1) from None
+    units = Counter(q.scoring_unit.value for q in gold.questions)
+    typer.echo(
+        f"{path}: valid. v{gold.version}, {len(gold.questions)} questions "
+        f"({units['entities']} entities, {units['urls']} urls)."
+    )
+    if waiting := gold.unverified_keys():
+        typer.echo(f"{len(waiting)} still UNVERIFIED (freezing refuses them): {', '.join(waiting)}")
 
 
 @goldset_app.command("list")
@@ -596,6 +617,10 @@ async def benchmark(
                 typer.secho(f"Over budget: {', '.join(estimate.over_budget)}", fg="red")
                 return 1
             await db.rollback()  # end the read transaction before waiting for a person
+            # A missing key fails here, before anyone says "yes" and before a run
+            # exists: a pending run left behind would be picked up by any worker.
+            for vendor_id in config.vendors:
+                get_settings().api_key(vendor_id)
             if not yes:
                 answer = await asyncio.to_thread(
                     typer.prompt, '\nType "yes" to spend these credits', default="no"
