@@ -58,6 +58,17 @@
 .tbl td.verdict-no { color: #e9b36a; font-weight: 700; }
 .sec-body ul { color: #c9d0d3; padding-left: 20px; }
 .sec-body li { margin: 8px 0; }
+.contest { list-style: none; padding: 0 !important; margin: 30px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 4px solid var(--ink); }
+.contest li { margin: 0; padding: 18px 16px 16px 0; display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 2px 12px; align-items: center; }
+.contest li + li { padding-left: 16px; border-left: 1px solid var(--rule); }
+.contest img { grid-row: span 2; border-radius: 8px; box-shadow: 0 0 0 1px var(--rule); }
+.contest b { font-size: 18px; color: var(--ink); }
+.contest span { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .contest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .contest li:nth-child(3) { padding-left: 0; border-left: 0; }
+  .contest li:nth-child(n+3) { border-top: 1px solid var(--rule); }
+}
 </style>
 </head>
 <body>
@@ -84,6 +95,12 @@
       <h1 class="sec-h1" style="margin:0 0 24px;font-size:clamp(32px,4.6vw,58px);line-height:1.02;letter-spacing:-.035em;font-weight:800;max-width:22ch">Tavily vs Exa vs Serper vs Firecrawl, on the same 100 questions.</h1>
       <p>Four search APIs, each asked the same 100 questions once, graded with <strong>no AI judge</strong> against answers written and checked by hand. Every score comes with a 95% interval, and every pair of vendors gets a paired test.</p>
       <p><strong>In short:</strong> Exa put the right result first on 98 of 100 questions. Serper (0.81) and Firecrawl (0.79) are close: the test can't tell them apart. Tavily scored 0.61, almost all of its misses on questions whose answer is a specific page. Serper was by far the cheapest per correct answer.</p>
+      <ul class="contest" aria-label="The four search APIs tested">
+        <li><img src="assets/vendors/exa.png" alt="" width="48" height="48"><b>Exa</b><span>hit@1 0.98</span></li>
+        <li><img src="assets/vendors/serper.png" alt="" width="48" height="48"><b>Serper</b><span>hit@1 0.81</span></li>
+        <li><img src="assets/vendors/firecrawl.png" alt="" width="48" height="48"><b>Firecrawl</b><span>hit@1 0.79</span></li>
+        <li><img src="assets/vendors/tavily.png" alt="" width="48" height="48"><b>Tavily</b><span>hit@1 0.61</span></li>
+      </ul>
       <div class="dl">
         <a class="btn solid" href="data/results-2026-12-v1.json">Download JSON</a>
         <a class="btn" href="data/results-2026-12-v1.csv">Scores CSV</a>
@@ -105,10 +122,10 @@
       <div class="scroll"><table class="tbl num">
         <thead><tr><th>Vendor</th><th>hit@1</th><th>hit@5</th><th>MRR</th><th>Recall</th><th>F1</th></tr></thead>
         <tbody>
-          <tr><td>Exa</td><td><b>0.98</b><br><small>0.95–1.00</small></td><td><b>0.99</b><br><small>0.97–1.00</small></td><td><b>0.98</b><br><small>0.95–1.00</small></td><td><b>0.95</b><br><small>0.91–0.98</small></td><td><b>0.70</b><br><small>0.64–0.76</small></td></tr>
-          <tr><td>Serper</td><td>0.81<br><small>0.73–0.88</small></td><td>0.88<br><small>0.82–0.94</small></td><td>0.84<br><small>0.77–0.90</small></td><td>0.84<br><small>0.77–0.91</small></td><td>0.61<br><small>0.54–0.68</small></td></tr>
-          <tr><td>Firecrawl</td><td>0.79<br><small>0.70–0.87</small></td><td>0.85<br><small>0.78–0.91</small></td><td>0.82<br><small>0.74–0.88</small></td><td>0.81<br><small>0.73–0.88</small></td><td>0.60<br><small>0.53–0.68</small></td></tr>
-          <tr><td>Tavily</td><td>0.61<br><small>0.51–0.70</small></td><td>0.78<br><small>0.70–0.86</small></td><td>0.67<br><small>0.59–0.75</small></td><td>0.75<br><small>0.66–0.83</small></td><td>0.60<br><small>0.52–0.69</small></td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span></td><td><b>0.98</b><br><small>0.95–1.00</small></td><td><b>0.99</b><br><small>0.97–1.00</small></td><td><b>0.98</b><br><small>0.95–1.00</small></td><td><b>0.95</b><br><small>0.91–0.98</small></td><td><b>0.70</b><br><small>0.64–0.76</small></td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span></td><td>0.81<br><small>0.73–0.88</small></td><td>0.88<br><small>0.82–0.94</small></td><td>0.84<br><small>0.77–0.90</small></td><td>0.84<br><small>0.77–0.91</small></td><td>0.61<br><small>0.54–0.68</small></td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span></td><td>0.79<br><small>0.70–0.87</small></td><td>0.85<br><small>0.78–0.91</small></td><td>0.82<br><small>0.74–0.88</small></td><td>0.81<br><small>0.73–0.88</small></td><td>0.60<br><small>0.53–0.68</small></td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span></td><td>0.61<br><small>0.51–0.70</small></td><td>0.78<br><small>0.70–0.86</small></td><td>0.67<br><small>0.59–0.75</small></td><td>0.75<br><small>0.66–0.83</small></td><td>0.60<br><small>0.52–0.69</small></td></tr>
         </tbody>
       </table></div>
 
@@ -116,10 +133,10 @@
       <div class="scroll"><table class="tbl num">
         <thead><tr><th>hit@1</th><th>Name answers</th><th>Page answers</th></tr></thead>
         <tbody>
-          <tr><td>Exa</td><td>1.00</td><td>0.96</td></tr>
-          <tr><td>Tavily</td><td>0.98</td><td><b>0.24</b></td></tr>
-          <tr><td>Firecrawl</td><td>0.90</td><td>0.68</td></tr>
-          <tr><td>Serper</td><td>0.88</td><td>0.74</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span></td><td>1.00</td><td>0.96</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span></td><td>0.98</td><td><b>0.24</b></td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span></td><td>0.90</td><td>0.68</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span></td><td>0.88</td><td>0.74</td></tr>
         </tbody>
       </table></div>
       <p>On name questions all four are good, and Tavily has the cleanest results (precision 0.99). On page questions Tavily puts the right page first only 24% of the time, and on 22 of 50 it returns no gold page at all. Some of those misses are pages <em>about</em> the topic: blog posts instead of the FastAPI tutorial, tourist guides instead of the British Museum's own page for the Rosetta Stone. Others are arguably right pages the answer key doesn't list, such as the httpx timeout docs as their source on GitHub. Pooled recall measures that second kind once the pages are labelled.</p>
@@ -129,12 +146,12 @@
       <div class="scroll"><table class="tbl num">
         <thead><tr><th>Better</th><th>Worse</th><th>Difference</th><th>Interval</th><th>Verdict</th></tr></thead>
         <tbody>
-          <tr><td>Exa</td><td>Tavily</td><td>+0.37</td><td>+0.25 to +0.50</td><td class="verdict-yes">Exa better</td></tr>
-          <tr><td>Serper</td><td>Tavily</td><td>+0.20</td><td>+0.05 to +0.35</td><td class="verdict-yes">Serper better</td></tr>
-          <tr><td>Exa</td><td>Firecrawl</td><td>+0.19</td><td>+0.09 to +0.30</td><td class="verdict-yes">Exa better</td></tr>
-          <tr><td>Firecrawl</td><td>Tavily</td><td>+0.18</td><td>+0.04 to +0.33</td><td class="verdict-yes">Firecrawl better</td></tr>
-          <tr><td>Exa</td><td>Serper</td><td>+0.17</td><td>+0.07 to +0.28</td><td class="verdict-yes">Exa better</td></tr>
-          <tr><td>Serper</td><td>Firecrawl</td><td>+0.02</td><td>−0.03 to +0.07</td><td class="verdict-no">No clear difference</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span></td><td><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span></td><td>+0.37</td><td>+0.25 to +0.50</td><td class="verdict-yes">Exa better</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span></td><td><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span></td><td>+0.20</td><td>+0.05 to +0.35</td><td class="verdict-yes">Serper better</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span></td><td><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span></td><td>+0.19</td><td>+0.09 to +0.30</td><td class="verdict-yes">Exa better</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span></td><td><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span></td><td>+0.18</td><td>+0.04 to +0.33</td><td class="verdict-yes">Firecrawl better</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span></td><td><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span></td><td>+0.17</td><td>+0.07 to +0.28</td><td class="verdict-yes">Exa better</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span></td><td><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span></td><td>+0.02</td><td>−0.03 to +0.07</td><td class="verdict-no">No clear difference</td></tr>
         </tbody>
       </table></div>
       <p>hit@1 suits an agent that reads the top result. It was not chosen before these numbers were first seen, so read this table as a worked example of the method, not as a pre-registered test.</p>
@@ -143,10 +160,10 @@
       <div class="scroll"><table class="tbl num">
         <thead><tr><th>Vendor</th><th>Latency p50</th><th>Latency p95</th><th>~Tokens per response</th><th>$ per hit</th></tr></thead>
         <tbody>
-          <tr><td>Exa</td><td>1.65 s</td><td>3.44 s</td><td>925</td><td>$0.0071</td></tr>
-          <tr><td>Serper</td><td>1.91 s</td><td>4.02 s</td><td><b>231</b></td><td><b>$0.0011</b></td></tr>
-          <tr><td>Tavily</td><td>1.82 s</td><td>3.93 s</td><td>1,277</td><td>$0.0103</td></tr>
-          <tr><td>Firecrawl</td><td>2.82 s</td><td>4.87 s</td><td>1,786</td><td>$0.0126</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span></td><td>1.65 s</td><td>3.44 s</td><td>925</td><td>$0.0071</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span></td><td>1.91 s</td><td>4.02 s</td><td><b>231</b></td><td><b>$0.0011</b></td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span></td><td>1.82 s</td><td>3.93 s</td><td>1,277</td><td>$0.0103</td></tr>
+          <tr><td><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span></td><td>2.82 s</td><td>4.87 s</td><td>1,786</td><td>$0.0126</td></tr>
         </tbody>
       </table></div>
       <p>A hit is a call with at least one right result in the top 5. Prices are list prices at the time of the run. Serper returns short Google snippets: the cheapest and smallest context by far, at lower quality than Exa.</p>
@@ -174,6 +191,7 @@
       <a href="llms.txt">llms.txt</a>
       <a href="https://github.com/RajNair06/searchdrift/blob/main/LICENSE">MIT license</a>
     </nav>
+    <p class="tm">Vendor names and logos are trademarks of their owners, shown to identify the services tested. SearchDrift is independent and not affiliated with any of them.</p>
   </div>
 </footer>
 </body>

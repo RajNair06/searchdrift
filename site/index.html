@@ -114,7 +114,7 @@ serper    firecrawl  +0.02  <span class="w">can't tell</span></code></pre>
 
 <div class="facts" role="list" aria-label="At a glance">
   <div class="facts-in">
-    <div class="fact" role="listitem"><b>4</b><span>search APIs: Tavily, Exa, Serper, Firecrawl</span></div>
+    <div class="fact" role="listitem"><b>4</b><span>search APIs: Tavily, Exa, Serper, Firecrawl, or add your own</span><span class="vrow" aria-hidden="true"><img class="vlogo vlogo-lg" src="assets/vendors/tavily.png" alt="" width="28" height="28"><img class="vlogo vlogo-lg" src="assets/vendors/exa.png" alt="" width="28" height="28"><img class="vlogo vlogo-lg" src="assets/vendors/serper.png" alt="" width="28" height="28"><img class="vlogo vlogo-lg" src="assets/vendors/firecrawl.png" alt="" width="28" height="28"></span></div>
     <div class="fact" role="listitem"><b>0</b><span>AI judges: every grade is a rule you can read</span></div>
     <div class="fact" role="listitem"><b>95%</b><span>confidence interval on every score</span></div>
     <div class="fact" role="listitem"><b>$0</b><span>to re-grade: every answer is recorded</span></div>
@@ -175,10 +175,10 @@ serper    firecrawl  +0.02  <span class="w">can't tell</span></code></pre>
       <div class="chart" role="img" aria-label="Share of questions with the right result first (hit at 1), with 95% intervals. Exa 0.98, interval 0.95 to 1.00. Serper 0.81, 0.73 to 0.88. Firecrawl 0.79, 0.70 to 0.87. Tavily 0.61, 0.51 to 0.70.">
         <h3>Right answer in first place (hit@1)</h3>
         <p class="note">Our 100-question gold set, one live run, December 2026. Dot = score, bar = 95% interval.</p>
-        <div class="ci-row"><span>Exa</span><div class="ci-track"><span class="ci-bar" style="left:91.67%;width:8.33%"></span><span class="ci-dot" style="left:96.67%"></span></div><span class="ci-val"><b>0.98</b> <span>.95–1.00</span></span></div>
-        <div class="ci-row"><span>Serper</span><div class="ci-track"><span class="ci-bar" style="left:55%;width:25%"></span><span class="ci-dot" style="left:68.33%"></span></div><span class="ci-val"><b>0.81</b> <span>.73–.88</span></span></div>
-        <div class="ci-row"><span>Firecrawl</span><div class="ci-track"><span class="ci-bar" style="left:50%;width:28.33%"></span><span class="ci-dot" style="left:65%"></span></div><span class="ci-val"><b>0.79</b> <span>.70–.87</span></span></div>
-        <div class="ci-row"><span>Tavily</span><div class="ci-track"><span class="ci-bar" style="left:18.33%;width:31.67%"></span><span class="ci-dot" style="left:35%"></span></div><span class="ci-val"><b>0.61</b> <span>.51–.70</span></span></div>
+        <div class="ci-row"><span class="vname"><img class="vlogo" src="assets/vendors/exa.png" alt="" width="20" height="20">Exa</span><div class="ci-track"><span class="ci-bar" style="left:91.67%;width:8.33%"></span><span class="ci-dot" style="left:96.67%"></span></div><span class="ci-val"><b>0.98</b> <span>.95–1.00</span></span></div>
+        <div class="ci-row"><span class="vname"><img class="vlogo" src="assets/vendors/serper.png" alt="" width="20" height="20">Serper</span><div class="ci-track"><span class="ci-bar" style="left:55%;width:25%"></span><span class="ci-dot" style="left:68.33%"></span></div><span class="ci-val"><b>0.81</b> <span>.73–.88</span></span></div>
+        <div class="ci-row"><span class="vname"><img class="vlogo" src="assets/vendors/firecrawl.png" alt="" width="20" height="20">Firecrawl</span><div class="ci-track"><span class="ci-bar" style="left:50%;width:28.33%"></span><span class="ci-dot" style="left:65%"></span></div><span class="ci-val"><b>0.79</b> <span>.70–.87</span></span></div>
+        <div class="ci-row"><span class="vname"><img class="vlogo" src="assets/vendors/tavily.png" alt="" width="20" height="20">Tavily</span><div class="ci-track"><span class="ci-bar" style="left:18.33%;width:31.67%"></span><span class="ci-dot" style="left:35%"></span></div><span class="ci-val"><b>0.61</b> <span>.51–.70</span></span></div>
         <div class="ci-axis"><span></span><div><span style="left:0">0.4</span><span style="left:33.333%">0.6</span><span style="left:66.666%">0.8</span><span style="left:100%">1.0</span></div><span></span></div>
       </div>
 
@@ -334,6 +334,7 @@ searchdrift goldset load goldset.yaml --freeze</code></pre></li>
       <a href="llms.txt">llms.txt</a>
       <a href="https://github.com/RajNair06/searchdrift/blob/main/LICENSE">MIT license</a>
     </nav>
+    <p class="tm">Vendor names and logos are trademarks of their owners, shown to identify the services tested. SearchDrift is independent and not affiliated with any of them.</p>
   </div>
 </footer>
 </body>
