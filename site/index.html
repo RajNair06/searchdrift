@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SearchDrift: give every search API the same exam</title>
+<meta name="description" content="SearchDrift benchmarks search APIs such as Tavily, Exa, Serper and Firecrawl on your own questions, grades them without an AI judge, and tells you which differences are real.">
+<meta name="theme-color" content="#0d1416">
+<meta property="og:title" content="SearchDrift">
+<meta property="og:description" content="Give every search API the same exam. Find out which one your AI should trust, and how sure you can be.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#top" aria-label="SearchDrift, back to top"><img src="assets/logo.svg" alt=""><span>Search<b>Drift</b></span></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#problem">Problem</a>
+      <a href="#how">How it works</a>
+      <a href="#results">Results</a>
+      <a href="#trust">Built to trust</a>
+      <a href="#why">Why</a>
+      <a href="#start">Get started</a>
+      <a href="#glossary">Glossary</a>
+    </nav>
+    <a class="gh" href="https://github.com/RajNair06/searchdrift">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <div class="art" aria-hidden="true">
+    <div class="disc"></div><div class="dot"></div><div class="bar">SAME QUESTIONS · EVERY VENDOR · SAME RULES</div>
+  </div>
+  <div class="hero-in">
+    <p class="kicker">Open source · MIT</p>
+    <h1>Which search API should your AI <em>trust?</em></h1>
+    <p class="lede">SearchDrift gives every search API <b>the same exam</b>: your questions, your right answers. It grades them <b>without an AI judge</b>, and tells you which differences are <b>real</b> and which are luck.</p>
+    <div class="cta">
+      <a class="btn solid" href="#start">Get started</a>
+      <a class="btn" href="#how">How it works</a>
+    </div>
+  </div>
+</section>
+
+<div class="facts" role="list" aria-label="At a glance">
+  <div class="facts-in">
+    <div class="fact" role="listitem"><b>4</b><span>search APIs: Tavily, Exa, Serper, Firecrawl</span></div>
+    <div class="fact" role="listitem"><b>0</b><span>AI judges: every grade is a rule you can read</span></div>
+    <div class="fact" role="listitem"><b>95%</b><span>confidence interval on every score</span></div>
+    <div class="fact" role="listitem"><b>$0</b><span>to re-grade: every answer is recorded</span></div>
+  </div>
+</div>
+
+<!-- 01 -->
+<section class="sec" id="problem">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">01</span><span class="label">The problem</span></div>
+    <div class="sec-body">
+      <h2>Your AI is only as good as what it finds.</h2>
+      <p>AI assistants and agents don't know today's facts. When you ask one a question, it often searches the web first, through a <strong>search API</strong>: a paid service that takes a question and returns a list of web pages. The AI then writes its answer from those pages.</p>
+      <p>If the search returns the wrong pages, the AI gives a wrong answer, however clever it is. And search APIs are not all the same. On the same question, one returns the official page, another returns a blog post about it, a third returns nothing useful.</p>
+      <p>Most teams pick one by trying a handful of searches and going with a feeling. That doesn't tell you how it does on <em>your</em> users' questions, or whether the difference you saw is real.</p>
+      <div class="analogy"><p>It's like hiring a researcher after asking them three questions over coffee. SearchDrift gives every candidate the same written exam, marks it with an answer key, and tells you whether the gap in their scores is big enough to matter.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 -->
+<section class="sec alt" id="how">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">02</span><span class="label">How it works</span></div>
+    <div class="sec-body">
+      <h2>Four steps, the same for every vendor.</h2>
+      <p>Everything SearchDrift does follows one loop. You write the exam once; after that, every vendor is asked and graded in exactly the same way.</p>
+      <ol class="steps">
+        <li><span class="k">STEP 1</span><h3>Write the exam</h3><p>A <strong>gold set</strong>: your questions, each with the answer that counts as right. A name ("Who created Linux?" → Linus Torvalds) or a page ("Where are the official asyncio docs?" → that page). Then you <strong>freeze</strong> it, so it can never change under you.</p></li>
+        <li><span class="k">STEP 2</span><h3>Ask every vendor</h3><p>Every question goes to every search API, word for word. Each question-vendor pair is a <strong>trial</strong>. Every answer that comes back is <strong>recorded</strong>.</p></li>
+        <li><span class="k">STEP 3</span><h3>Grade with rules</h3><p>No AI decides what is right. A result is right if it mentions the answer's name, or is the answer's page. The same rule for every vendor, so the grades can be checked by hand.</p></li>
+        <li><span class="k">STEP 4</span><h3>Compare honestly</h3><p>Scores come with a range showing how sure we are. A paired test says whether vendor A is really better than vendor B on your questions, or whether you can't tell yet.</p></li>
+      </ol>
+
+      <details class="eng"><summary>For engineers: the exam</summary><div><ul>
+        <li>A gold set is a YAML file validated by Pydantic with <code>extra="forbid"</code>: a typo such as <code>alias:</code> fails at load, not silently at scoring time. <code>searchdrift goldset check</code> validates without a database.</li>
+        <li>Two scoring units. <b>entities</b>: a result is relevant if its title or the first 500 characters of its text contain an alias as whole words, after NFKC, <code>casefold()</code> and punctuation → space. <b>urls</b>: canonical URL match (scheme, <code>www.</code>, trailing <code>/</code>, fragment and <code>utm_*</code> dropped), <code>exact</code> or <code>prefix</code> on a path boundary; a prefix at a site root is refused.</li>
+        <li>Freezing is one-way and records a SHA-256 content hash. Freezing is refused while any answer's <code>verification</code> still says <code>UNVERIFIED</code>: a person has to check every answer.</li>
+      </ul></div></details>
+
+      <details class="eng"><summary>For engineers: runs, trials, grades</summary><div><ul>
+        <li>A run creates all its trials up front: questions × vendors × repeats. Each trial records the request, the raw response (a <b>cassette</b>) and its score.</li>
+        <li>Metrics per trial: precision, recall, F1, hit@k, reciprocal rank, nDCG@5 (DCG = Σ gain / log₂(rank + 1)), text size and latency. Per vendor: means, success rate, p95 latency, $ per hit. URL questions cap precision at 1/k, so hit@k and MRR are the fairer headline there.</li>
+        <li>Every run stores its provenance: gold-set version, the full config and the code version (git SHA), so a number can always be traced to what produced it.</li>
+      </ul></div></details>
+    </div>
+  </div>
+</section>
+
+<!-- 03 -->
+<section class="sec" id="results">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">03</span><span class="label">Reading results</span></div>
+    <div class="sec-body">
+      <h2>A score is a range, not a point.</h2>
+      <p>If a vendor gets 81 of 100 questions right, its "true" rate on questions like yours could be a bit higher or lower: you happened to ask these 100 and not another 100. SearchDrift shows that range, the <strong>95% confidence interval</strong>.</p>
+
+      <div class="chart" role="img" aria-label="Share of questions with the right result first (hit at 1), with 95% intervals. Exa 0.98, interval 0.95 to 1.00. Serper 0.81, 0.73 to 0.88. Firecrawl 0.79, 0.70 to 0.87. Tavily 0.61, 0.51 to 0.70.">
+        <h3>Right answer in first place (hit@1)</h3>
+        <p class="note">Our 100-question gold set, one live run, December 2026. Dot = score, bar = 95% interval.</p>
+        <div class="ci-row"><span>Exa</span><div class="ci-track"><span class="ci-bar" style="left:91.67%;width:8.33%"></span><span class="ci-dot" style="left:96.67%"></span></div><span class="ci-val"><b>0.98</b> <span>.95–1.00</span></span></div>
+        <div class="ci-row"><span>Serper</span><div class="ci-track"><span class="ci-bar" style="left:55%;width:25%"></span><span class="ci-dot" style="left:68.33%"></span></div><span class="ci-val"><b>0.81</b> <span>.73–.88</span></span></div>
+        <div class="ci-row"><span>Firecrawl</span><div class="ci-track"><span class="ci-bar" style="left:50%;width:28.33%"></span><span class="ci-dot" style="left:65%"></span></div><span class="ci-val"><b>0.79</b> <span>.70–.87</span></span></div>
+        <div class="ci-row"><span>Tavily</span><div class="ci-track"><span class="ci-bar" style="left:18.33%;width:31.67%"></span><span class="ci-dot" style="left:35%"></span></div><span class="ci-val"><b>0.61</b> <span>.51–.70</span></span></div>
+        <div class="ci-axis"><span></span><div><span style="left:0">0.4</span><span style="left:33.333%">0.6</span><span style="left:66.666%">0.8</span><span style="left:100%">1.0</span></div><span></span></div>
+      </div>
+
+      <h3>Is A really better than B?</h3>
+      <p>Serper's and Firecrawl's bars overlap, so you can't tell them apart by eye. SearchDrift answers with a <strong>paired comparison</strong>: both vendors answered the <em>same</em> questions, so a question that is hard for everyone cancels out. Here: Exa is better than each of the others, Serper and Firecrawl both beat Tavily, and Serper vs. Firecrawl is <strong>no clear difference</strong>. That is an honest answer, not a failure: more questions might separate them.</p>
+
+      <h3>Credit for good pages the answer key missed</h3>
+      <p>A page question's answer lists one page. A vendor that returns another good page (a mirror, a newer address) gets no credit. <strong>Pooled recall</strong> fixes that: every page any vendor returned goes into a pool, a person marks the extra ones right or wrong once, and each vendor is credited for every good page it found.</p>
+
+      <details class="eng"><summary>For engineers: the statistics</summary><div><ul>
+        <li>Intervals: percentile bootstrap that resamples <b>questions</b>, not trials (repeats of one question aren't independent), 2,000 resamples, fixed seed. <code>1.00–1.00</code> means every question was right, not certainty.</li>
+        <li>Paired comparison: bootstrap of the per-question difference, 10,000 resamples, one metric chosen in advance, Bonferroni across pairs (6 pairs for 4 vendors → 99.2% intervals), so the chance of any false "better" stays at most 5%. Testing every metric and keeping the winner finds luck.</li>
+        <li>Pooled recall per trial = relevant pages it returned ÷ relevant pages in the pool. Questions with an unjudged page are left out (unknown denominator), as are questions nobody answered (0 ÷ 0). It is relative: one vendor's new good page lowers the others, so it compares vendors within a run, never over time.</li>
+      </ul></div></details>
+      <p style="margin-top:22px"><a href="https://github.com/RajNair06/searchdrift/blob/main/docs/results/2026-12-v1.md">Full results: quality, speed, cost per hit and caveats →</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 -->
+<section class="sec alt" id="trust">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">04</span><span class="label">Built to trust</span></div>
+    <div class="sec-body">
+      <h2>It never overspends, never loses an answer, never asks twice.</h2>
+      <p>Search APIs cost money per question, and free plans are small. Benchmarks run for minutes, on several machines, and machines crash. SearchDrift is built so that none of that changes the result or the bill.</p>
+
+      <h3>Every answer is recorded</h3>
+      <p>Each response from a vendor is saved, like a tape recording (a <strong>cassette</strong>). Re-grading, comparing and fixing a bug in the grader all work from the recordings: no internet, no API key, no cost. Tests and CI never touch the network.</p>
+
+      <h3>Credits are booked before they are spent</h3>
+      <p>Like a hotel holding a room before you arrive: before every paid call, SearchDrift checks your budget and reserves the credits in one step, so two workers can never both spend the last credit.</p>
+      <div class="pipe-key"><span><i class="t"></i>database transaction</span><span><i class="x"></i>network call, nothing locked</span></div>
+      <ol class="pipe" aria-label="One live trial">
+        <li class="tx"><b>Reserve</b>lock the vendor's row, check the budget, write "reserved"</li>
+        <li><b>Wait</b>for a rate-limit token for this vendor</li>
+        <li class="net"><b>Call</b>the vendor over HTTPS, with timeouts</li>
+        <li class="tx"><b>Record + settle</b>save the response, close the reservation</li>
+        <li class="tx"><b>Score</b>grade it, save the score</li>
+      </ol>
+      <div class="states">
+        <div class="s"><b>settled</b>an answer came back (2xx): the credits count</div>
+        <div><b>released</b>never sent, or refused (4xx): the credits come back</div>
+        <div class="u"><b>uncertain</b>sent but no answer, or a 5xx: held, never charged twice</div>
+      </div>
+
+      <h3>If a worker crashes, another takes over</h3>
+      <p>Several workers share the trials. A worker holds a trial like a library book with a due date, and keeps renewing it while it works. If it goes silent, the due date passes and another worker picks the trial up. If the first one wakes up late, its result is refused. Every trial ends with exactly one result.</p>
+
+      <details class="eng"><summary>For engineers: queue, ledger, limiter</summary><div><ul>
+        <li><b>Postgres is the job queue.</b> Workers claim trials with <code>SELECT … FOR UPDATE SKIP LOCKED</code>; a 60 s lease, renewed by a heartbeat every 20 s; expired leases are reclaimed. Writes are fenced on <code>(lease_owner, attempts)</code>, so a late worker's result matches no row. At most 3 attempts; only crashes are retried, a vendor's error is a final result.</li>
+        <li><b>Ledger.</b> The reservation runs <code>SELECT … FOR UPDATE</code> on the vendor row, sums the period's credits and inserts a <code>reserved</code> entry, all in one transaction (tested with 50 parallel reservations against a budget of 10: exactly 10 succeed). No transaction is open during the HTTP call. A kill switch and budget changes apply to the very next call.</li>
+        <li><b>Rate limits.</b> A token bucket per vendor, run as a Lua script in Redis so it is atomic across workers. With one worker it runs in memory, and a Postgres advisory lock stops a second Redis-less worker from starting.</li>
+        <li><b>Cassettes.</b> Keyed by a SHA-256 of the canonical request (sorted JSON, no API key, so rotating a key doesn't orphan recordings). A chaos test kills real workers at random mid-run and then checks the books.</li>
+        <li><b>Shape.</b> One codebase, two process types: the API and the CLI create runs and read results; only workers spend credits. Everything async: FastAPI, SQLAlchemy 2.0 + asyncpg, httpx.</li>
+      </ul></div></details>
+    </div>
+  </div>
+</section>
+
+<!-- 05 -->
+<section class="sec" id="why">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">05</span><span class="label">Why this way</span></div>
+    <div class="sec-body">
+      <h2>Every choice, and what it rules out.</h2>
+      <p>Each decision below has a simpler alternative. This is why we didn't take it.</p>
+      <div class="scroll">
+      <table class="tbl stack">
+        <thead><tr><th>Decision</th><th>Why</th><th>Rejected alternative</th></tr></thead>
+        <tbody>
+          <tr><td>Grade with rules, not an AI judge</td><td data-h="Why">A rule gives the same grade every time and can be checked by hand. A judge adds its own noise and bias to the thing you are measuring.</td><td data-h="Rejected">An LLM deciding which results are right.</td></tr>
+          <tr><td>Freeze the gold set</td><td data-h="Why">Two runs are only comparable if they took the same exam. The content hash proves it.</td><td data-h="Rejected">Editing questions in place.</td></tr>
+          <tr><td>A person verifies every answer</td><td data-h="Why">A wrong answer key silently marks good vendors wrong. Freezing is refused until each answer is checked.</td><td data-h="Rejected">Trusting drafted answers, including an AI's.</td></tr>
+          <tr><td>Ask the question word for word</td><td data-h="Why">Rewriting a question into keywords suits some search engines better than others.</td><td data-h="Rejected">A hand-tuned query per vendor.</td></tr>
+          <tr><td>Intervals and paired tests</td><td data-h="Why">With 100 questions, a 3-point gap is often luck. The interval says how sure; the paired test says whether the gap is real.</td><td data-h="Rejected">A leaderboard of single numbers.</td></tr>
+          <tr><td>Record every response</td><td data-h="Why">Grading changes are free to apply, results can be reproduced, and tests never spend credits.</td><td data-h="Rejected">Calling the vendor again to re-grade.</td></tr>
+          <tr><td>Postgres as the job queue</td><td data-h="Why">The trials, the budget and the results live in one database, so a claim and a result can't disagree. One less system to run.</td><td data-h="Rejected">A separate broker such as RabbitMQ or SQS.</td></tr>
+          <tr><td>Postgres, not SQLite</td><td data-h="Why">The queue and the budget need row locks that skip busy rows (<code>SKIP LOCKED</code>) across processes.</td><td data-h="Rejected">A file database with one writer at a time.</td></tr>
+          <tr><td>Reserve credits before the call</td><td data-h="Why">Checking the budget and booking in one transaction is the only way parallel workers can't overspend.</td><td data-h="Rejected">Counting spend after the call.</td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 -->
+<section class="sec alt" id="start">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">06</span><span class="label">Get started</span></div>
+    <div class="sec-body">
+      <h2>From zero to your first comparison.</h2>
+      <p>You need Python 3.12, <a href="https://docs.astral.sh/uv/">uv</a>, Docker (or any Postgres database) and an API key for each search API you want to test. Nothing is spent until you type <code>yes</code>.</p>
+      <ol class="run">
+        <li><h3>Install</h3><p>One command installs the <code>searchdrift</code> tool.</p>
+<pre><code>uv tool install git+https://github.com/RajNair06/searchdrift</code></pre></li>
+        <li><h3>Create a project</h3><p>Writes your starter files: vendors, a gold-set template, an environment file, a database file for Docker, and a skill a coding agent can use to draft your gold set.</p>
+<pre><code>mkdir my-search-eval &amp;&amp; cd my-search-eval
+searchdrift init</code></pre></li>
+        <li><h3>Start the database</h3><p>Starts Postgres in Docker and creates the tables. Have your own Postgres? Put its URL in <code>.env</code> as <code>DATABASE_URL</code> instead.</p>
+<pre><code>docker compose up -d
+searchdrift db upgrade</code></pre></li>
+        <li><h3>Add keys, prices and budgets</h3><p>API keys go in <code>.env</code>, which is never committed. <code>vendors.yaml</code> says what one search costs you and how much you allow yourself to spend.</p>
+<pre><code>cp .env.example .env      <span class="c"># add your API keys</span>
+<span class="c"># edit vendors.yaml: your vendors, prices and budgets</span></code></pre></li>
+        <li><h3>Write and freeze your exam</h3><p>Replace the examples in <code>goldset.yaml</code> with your real questions and answers, check each answer yourself, then freeze it.</p>
+<pre><code>searchdrift goldset check goldset.yaml
+searchdrift goldset load goldset.yaml --freeze</code></pre></li>
+        <li><h3>Run the benchmark</h3><p>Shows the cost first and waits for <code>yes</code>. Then it asks every question, prints the report, and replays the run to prove the recordings give identical scores.</p>
+<pre><code>searchdrift benchmark --max-usd 2</code></pre></li>
+        <li><h3>Compare</h3><p>Pick the one metric that matches your use case before you look: hit@1 for an agent that reads the top result, hit@5 for RAG.</p>
+<pre><code>searchdrift run compare-vendors RUN_ID --metric hit_at_1</code></pre></li>
+      </ol>
+      <p style="margin-top:26px">Everything else, from the HTTP API to adding a vendor, is in the <a href="https://github.com/RajNair06/searchdrift#readme">README</a>.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 07 -->
+<section class="sec" id="glossary">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">07</span><span class="label">Glossary</span></div>
+    <div class="sec-body">
+      <h2>The words, in plain English.</h2>
+      <dl class="gloss">
+        <div><dt>Search API (vendor)</dt><dd>A paid service that takes a question and returns web pages. Tavily, Exa, Serper and Firecrawl are vendors.</dd></div>
+        <div><dt>Gold set</dt><dd>The exam: questions with the answers that count as right. Frozen once checked.</dd></div>
+        <div><dt>Trial</dt><dd>One question asked to one vendor, once. A run is all its trials.</dd></div>
+        <div><dt>Cassette</dt><dd>The saved recording of one vendor response. Replays read it instead of calling again.</dd></div>
+        <div><dt>hit@k</dt><dd>Share of questions with a right result in the top k. hit@1: the first result was right.</dd></div>
+        <div><dt>MRR, nDCG</dt><dd>Scores that reward a right result found higher up the list, not just somewhere in it.</dd></div>
+        <div><dt>Precision, recall</dt><dd>Precision: how many results were right. Recall: how many right answers were found.</dd></div>
+        <div><dt>Confidence interval</dt><dd>The range a score would likely fall in on another set of questions like yours.</dd></div>
+        <div><dt>Paired comparison</dt><dd>Comparing two vendors question by question, so hard questions cancel out.</dd></div>
+        <div><dt>Pooled recall</dt><dd>Recall that also credits good pages the answer key missed, once a person has judged them.</dd></div>
+        <div><dt>Ledger</dt><dd>The book of every credit reserved and spent, checked before every paid call.</dd></div>
+        <div><dt>Lease</dt><dd>A worker's time-limited hold on a trial, renewed while it works, taken over if it stops.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <a class="brand" href="#top"><img src="assets/logo.svg" alt=""><span>Search<b>Drift</b></span></a>
+    <nav aria-label="Footer">
+      <a href="https://github.com/RajNair06/searchdrift">GitHub</a>
+      <a href="https://github.com/RajNair06/searchdrift#readme">README</a>
+      <a href="https://github.com/RajNair06/searchdrift/blob/main/docs/results/2026-12-v1.md">Results</a>
+      <a href="https://github.com/RajNair06/searchdrift/blob/main/LICENSE">MIT license</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

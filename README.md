@@ -1,6 +1,10 @@
+<img src="site/assets/logo.svg" width="64" height="64" alt="SearchDrift logo: a search lens with a target in its centre and a red diagonal handle">
+
 # SearchDrift
 
 **Benchmark search APIs on a frozen question set, reproducibly and within budget.**
+
+📖 **Docs and explainer:** [rajnair06.github.io/searchdrift](https://rajnair06.github.io/searchdrift/)
 
 AI agents and RAG apps build their answers from what a search API returns.
 SearchDrift asks every search vendor the same hand-written questions, grades
