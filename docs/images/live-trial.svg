@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="Inter, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif">
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa5b4"/></marker>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b39ddb"/></marker>
+  </defs>
+  <rect width="1600" height="900" fill="#11151c"/>
+  <text x="70" y="100" font-size="50" font-weight="700" fill="#f3f5f8">one live trial, never charged twice</text>
+  <text x="70" y="150" font-size="28" fill="#9aa5b4">credits are reserved before the call; no transaction stays open during it</text>
+
+  <!-- transaction brackets -->
+  <g font-size="21" font-weight="700" fill="#f2a65a">
+    <path d="M70 232 V218 H330 V232" fill="none" stroke="#f2a65a" stroke-width="3"/>
+    <text x="200" y="206" text-anchor="middle">transaction 1</text>
+    <path d="M970 232 V218 H1250 V232" fill="none" stroke="#f2a65a" stroke-width="3"/>
+    <text x="1110" y="206" text-anchor="middle">transaction 2</text>
+    <path d="M1290 232 V218 H1530 V232" fill="none" stroke="#f2a65a" stroke-width="3"/>
+    <text x="1410" y="206" text-anchor="middle">transaction 3</text>
+  </g>
+
+  <!-- steps -->
+  <g>
+    <rect x="70" y="245" width="260" height="190" rx="12" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+    <text x="95" y="292" font-size="27" font-weight="700" fill="#ffd9ae">reserve credits</text>
+    <g font-size="21" fill="#f3f5f8"><text x="95" y="336">lock the vendor row,</text><text x="95" y="364">check the budget,</text><text x="95" y="392">write "reserved"</text></g>
+
+    <rect x="370" y="245" width="240" height="190" rx="12" fill="#1a2029" stroke="#9aa5b4" stroke-width="3"/>
+    <text x="395" y="292" font-size="27" font-weight="700" fill="#f3f5f8">rate limit</text>
+    <g font-size="21" fill="#9aa5b4"><text x="395" y="336">wait for a token</text><text x="395" y="364">in this vendor's</text><text x="395" y="392">bucket</text></g>
+
+    <rect x="650" y="245" width="280" height="190" rx="12" fill="#1f3d52" stroke="#5ab8f2" stroke-width="3"/>
+    <text x="675" y="292" font-size="27" font-weight="700" fill="#c4e6fb">call the vendor</text>
+    <g font-size="21" fill="#f3f5f8"><text x="675" y="336">HTTPS, with timeouts;</text><text x="675" y="364">no transaction open,</text><text x="675" y="392">no lock held</text></g>
+
+    <rect x="970" y="245" width="280" height="190" rx="12" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+    <text x="995" y="292" font-size="27" font-weight="700" fill="#ffd9ae">record + settle</text>
+    <g font-size="21" fill="#f3f5f8"><text x="995" y="336">save the response</text><text x="995" y="364">(cassette), settle</text><text x="995" y="392">the reservation</text></g>
+
+    <rect x="1290" y="245" width="240" height="190" rx="12" fill="#1e3d2b" stroke="#5fcf8b" stroke-width="3"/>
+    <text x="1315" y="292" font-size="27" font-weight="700" fill="#c8f2d8">score</text>
+    <g font-size="21" fill="#f3f5f8"><text x="1315" y="336">grade against</text><text x="1315" y="364">the gold answer,</text><text x="1315" y="392">save the score</text></g>
+  </g>
+  <g stroke="#9aa5b4" stroke-width="4">
+    <line x1="334" y1="340" x2="364" y2="340" marker-end="url(#g)"/>
+    <line x1="614" y1="340" x2="644" y2="340" marker-end="url(#g)"/>
+    <line x1="934" y1="340" x2="964" y2="340" marker-end="url(#g)"/>
+    <line x1="1254" y1="340" x2="1284" y2="340" marker-end="url(#g)"/>
+  </g>
+  <text x="200" y="470" font-size="21" fill="#ff8f8f" text-anchor="middle">over budget: skipped,</text>
+  <text x="200" y="498" font-size="21" fill="#ff8f8f" text-anchor="middle">nothing sent</text>
+
+  <!-- outcomes of settle -->
+  <line x1="1110" y1="439" x2="1110" y2="520" stroke="#f2a65a" stroke-width="3"/>
+  <line x1="560" y1="520" x2="1530" y2="520" stroke="#f2a65a" stroke-width="3"/>
+  <text x="560" y="506" font-size="21" font-weight="700" fill="#f2a65a">the reservation ends in one of three states:</text>
+  <g>
+    <rect x="560" y="545" width="300" height="120" rx="10" fill="#1e3d2b" stroke="#5fcf8b" stroke-width="3"/>
+    <text x="585" y="588" font-size="25" font-weight="700" fill="#c8f2d8">settled</text>
+    <text x="585" y="624" font-size="21" fill="#f3f5f8">2xx: a response came back,</text>
+    <text x="585" y="650" font-size="21" fill="#f3f5f8">the credits count</text>
+
+    <rect x="895" y="545" width="300" height="120" rx="10" fill="#1a2029" stroke="#9aa5b4" stroke-width="3"/>
+    <text x="920" y="588" font-size="25" font-weight="700" fill="#f3f5f8">released</text>
+    <text x="920" y="624" font-size="21" fill="#f3f5f8">never sent, or a 4xx refusal:</text>
+    <text x="920" y="650" font-size="21" fill="#f3f5f8">the credits come back</text>
+
+    <rect x="1230" y="545" width="300" height="120" rx="10" fill="#4a2a2a" stroke="#ff8f8f" stroke-width="3"/>
+    <text x="1255" y="588" font-size="25" font-weight="700" fill="#ffc9c9">uncertain</text>
+    <text x="1255" y="624" font-size="21" fill="#f3f5f8">sent but no answer, or 5xx:</text>
+    <text x="1255" y="650" font-size="21" fill="#f3f5f8">held, never counted twice</text>
+  </g>
+
+  <!-- replay -->
+  <rect x="70" y="735" width="1460" height="100" rx="12" fill="#3a3150" stroke="#b39ddb" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="100" y="780" font-size="27" font-weight="700" fill="#e3dafa">replay</text>
+  <text x="100" y="814" font-size="22" fill="#f3f5f8">skips the first four steps: reads the cassette, then scores. No key, no network, no credits.</text>
+  <path d="M1530 785 H1565 V340 H1536" fill="none" stroke="#b39ddb" stroke-width="3" stroke-dasharray="8 6" marker-end="url(#p)"/>
+</svg>

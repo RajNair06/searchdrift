@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Inter, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif">
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa5b4"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5ab8f2"/></marker>
+    <marker id="o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f2a65a"/></marker>
+  </defs>
+  <rect width="1600" height="1000" fill="#11151c"/>
+  <text x="70" y="100" font-size="50" font-weight="700" fill="#f3f5f8">one database, many workers</text>
+  <text x="70" y="150" font-size="28" fill="#9aa5b4">who does what in SearchDrift</text>
+
+  <!-- column labels -->
+  <g font-size="24" font-weight="700" fill="#9aa5b4">
+    <text x="70" y="215">you</text>
+    <text x="560" y="215">Postgres</text>
+    <text x="1150" y="215">workers spend credits</text>
+  </g>
+
+  <!-- left: you -->
+  <rect x="70" y="240" width="380" height="140" rx="12" fill="#1a2029" stroke="#9aa5b4" stroke-width="3"/>
+  <text x="100" y="292" font-size="30" font-weight="700" fill="#f3f5f8">CLI: searchdrift</text>
+  <text x="100" y="332" font-size="22" fill="#9aa5b4">init, benchmark, report,</text>
+  <text x="100" y="360" font-size="22" fill="#9aa5b4">compare-vendors, label</text>
+
+  <rect x="70" y="420" width="380" height="140" rx="12" fill="#1a2029" stroke="#9aa5b4" stroke-width="3"/>
+  <text x="100" y="472" font-size="30" font-weight="700" fill="#f3f5f8">HTTP API</text>
+  <text x="100" y="512" font-size="22" fill="#9aa5b4">creates runs, serves reports;</text>
+  <text x="100" y="540" font-size="22" fill="#9aa5b4">never calls a vendor</text>
+
+  <rect x="70" y="600" width="380" height="140" rx="12" fill="#1a2029" stroke="#9aa5b4" stroke-width="3" stroke-dasharray="10 8"/>
+  <text x="100" y="652" font-size="30" font-weight="700" fill="#f3f5f8">your files</text>
+  <text x="100" y="692" font-size="22" fill="#9aa5b4">goldset.yaml (questions)</text>
+  <text x="100" y="720" font-size="22" fill="#9aa5b4">vendors.yaml (cost, budget)</text>
+
+  <!-- center: postgres -->
+  <rect x="560" y="240" width="480" height="620" rx="14" fill="#161d27" stroke="#5ab8f2" stroke-width="3"/>
+  <g font-size="25">
+    <rect x="590" y="270" width="420" height="72" rx="8" fill="#1f3d52"/>
+    <text x="615" y="316" fill="#c4e6fb">gold sets + questions</text>
+    <rect x="590" y="360" width="420" height="72" rx="8" fill="#1f3d52" stroke="#f2a65a" stroke-width="3"/>
+    <text x="615" y="406" fill="#ffd9ae" font-weight="700">runs + trials: the job queue</text>
+    <rect x="590" y="450" width="420" height="72" rx="8" fill="#1f3d52"/>
+    <text x="615" y="496" fill="#c4e6fb">cassettes: every response</text>
+    <rect x="590" y="540" width="420" height="72" rx="8" fill="#1f3d52"/>
+    <text x="615" y="586" fill="#c4e6fb">credit ledger: budgets</text>
+    <rect x="590" y="630" width="420" height="72" rx="8" fill="#1f3d52"/>
+    <text x="615" y="676" fill="#c4e6fb">scores</text>
+    <rect x="590" y="720" width="420" height="72" rx="8" fill="#1f3d52"/>
+    <text x="615" y="766" fill="#c4e6fb">your page labels</text>
+  </g>
+  <text x="800" y="836" font-size="21" fill="#9aa5b4" text-anchor="middle">the only shared state: any worker can die</text>
+
+  <!-- left arrows -->
+  <g stroke="#9aa5b4" stroke-width="4">
+    <line x1="454" y1="310" x2="554" y2="310" marker-end="url(#g)"/>
+    <line x1="454" y1="490" x2="554" y2="490" marker-end="url(#g)"/>
+    <line x1="454" y1="670" x2="554" y2="670" marker-end="url(#g)"/>
+  </g>
+  <text x="504" y="700" font-size="20" fill="#9aa5b4" text-anchor="middle">load</text>
+
+  <!-- right: workers -->
+  <g>
+    <rect x="1170" y="260" width="360" height="150" rx="12" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+    <rect x="1160" y="250" width="360" height="150" rx="12" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+    <rect x="1150" y="240" width="360" height="150" rx="12" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+  </g>
+  <text x="1180" y="292" font-size="30" font-weight="700" fill="#ffd9ae">workers × N</text>
+  <text x="1180" y="332" font-size="22" fill="#f3f5f8">claim trials (SKIP LOCKED),</text>
+  <text x="1180" y="360" font-size="22" fill="#f3f5f8">lease, reserve, save result</text>
+
+  <rect x="1150" y="480" width="380" height="130" rx="12" fill="#1a2029" stroke="#9aa5b4" stroke-width="3"/>
+  <text x="1180" y="530" font-size="28" font-weight="700" fill="#f3f5f8">rate limiter</text>
+  <text x="1180" y="568" font-size="22" fill="#9aa5b4">per vendor, shared in Redis</text>
+  <text x="1180" y="594" font-size="22" fill="#9aa5b4">(in memory with one worker)</text>
+
+  <rect x="1150" y="680" width="380" height="180" rx="12" fill="#1e3d2b" stroke="#5fcf8b" stroke-width="3"/>
+  <text x="1180" y="730" font-size="28" font-weight="700" fill="#c8f2d8">search vendors</text>
+  <g font-size="24" fill="#f3f5f8">
+    <text x="1180" y="776">Tavily · Exa</text>
+    <text x="1180" y="812">Serper · Firecrawl</text>
+  </g>
+  <text x="1180" y="844" font-size="20" fill="#c8f2d8">one adapter each</text>
+
+  <!-- worker <-> postgres -->
+  <line x1="1014" y1="384" x2="1144" y2="384" stroke="#f2a65a" stroke-width="4" marker-end="url(#o)"/>
+  <line x1="1144" y1="352" x2="1014" y2="352" stroke="#f2a65a" stroke-width="4" marker-end="url(#o)"/>
+  <!-- worker -> limiter -> vendor -->
+  <line x1="1330" y1="404" x2="1330" y2="474" stroke="#5ab8f2" stroke-width="4" marker-end="url(#b)"/>
+  <text x="1350" y="448" font-size="20" fill="#5ab8f2">wait for a token</text>
+  <line x1="1330" y1="614" x2="1330" y2="674" stroke="#5ab8f2" stroke-width="4" marker-end="url(#b)"/>
+  <text x="1350" y="650" font-size="20" fill="#5ab8f2">HTTPS call</text>
+
+  <text x="70" y="930" font-size="24" fill="#9aa5b4">`benchmark` and `run execute` run one worker inside the CLI. Replays read the cassettes and need no worker, key or network.</text>
+</svg>

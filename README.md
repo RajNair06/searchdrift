@@ -7,6 +7,8 @@ SearchDrift asks every search vendor the same hand-written questions, grades
 the results against known correct answers, and stores everything. Runs on
 the same frozen question set can be compared with each other.
 
+![The core loop in four steps: a frozen gold set of questions and right answers; a run that asks every question to every vendor and records every response; deterministic scoring with no LLM; and a comparison with 95% intervals, a paired vendor test and pooled recall. Replay re-grades the recorded responses for free.](docs/images/core-loop.png)
+
 ## What it does
 
 - **Benchmarks four vendors:** Tavily, Exa, Serper and Firecrawl. They sit
@@ -30,8 +32,6 @@ the same frozen question set can be compared with each other.
 - **Survives crashes:** if a worker dies, another one takes over its trial. No
   result is lost or stored twice, and no credit goes missing from the books.
 - **Has a CLI and an HTTP API** over the same core.
-
-![Timeline of one trial: worker A claims it, sends heartbeats, then goes silent. Its lease expires, worker B claims the trial and saves the result. Worker A wakes up late and its result is rejected.](docs/images/worker-takeover.png)
 
 ## Quickstart: compare search APIs on your own questions
 
@@ -69,6 +69,27 @@ searchdrift ...`), which also has our own 100-question gold set.
 Tavily, Exa, Serper and Firecrawl on our 100-question gold set, with
 intervals, a paired comparison, latency and cost per hit:
 [docs/results/2026-12-v1.md](docs/results/2026-12-v1.md).
+
+## How it works
+
+![System diagram. You use the CLI or the HTTP API and your two YAML files; everything goes into Postgres: gold sets, runs and trials (the job queue), cassettes, the credit ledger, scores and labels. Workers claim trials from Postgres with SKIP LOCKED, wait for a rate-limit token, then call the search vendors. The API never calls a vendor.](docs/images/system.png)
+
+Postgres holds all the state, and the trials table is the job queue. Workers
+claim trials, spend credits and call vendors; the CLI and the API only create
+runs and read results. `benchmark` runs one worker inside the CLI.
+
+![One live trial in five steps: reserve credits in transaction 1, wait for a rate-limit token, call the vendor with no transaction open, record the response and settle the reservation in transaction 2, then score in transaction 3. The reservation ends settled (2xx), released (never sent or a 4xx) or uncertain (sent but no answer, or a 5xx). Replay skips straight from the recorded response to scoring.](docs/images/live-trial.png)
+
+Credits are reserved before a call, in the same transaction that checks the
+budget, so parallel workers can't overspend. No transaction stays open during
+the HTTP call. A call whose outcome is unknown is held as `uncertain`, never
+charged twice.
+
+![Timeline of one trial: worker A claims it, sends heartbeats, then goes silent. Its lease expires, worker B claims the trial and saves the result. Worker A wakes up late and its result is rejected.](docs/images/worker-takeover.png)
+
+A worker holds a trial with a lease it renews by heartbeat. If it goes
+silent, the lease expires and another worker takes the trial over; the late
+worker's result is rejected, so every trial ends with exactly one result.
 
 ## Requirements
 

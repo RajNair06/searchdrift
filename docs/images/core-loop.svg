@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" width="1600" height="640" font-family="Inter, 'Segoe UI', Ubuntu, 'DejaVu Sans', sans-serif">
+  <defs>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#9aa5b4"/></marker>
+    <marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#b39ddb"/></marker>
+  </defs>
+  <rect width="1600" height="640" fill="#11151c"/>
+  <text x="70" y="100" font-size="50" font-weight="700" fill="#f3f5f8">same questions, every vendor, graded the same way</text>
+  <text x="70" y="150" font-size="28" fill="#9aa5b4">how SearchDrift turns your questions into a vendor comparison</text>
+
+  <!-- 1 gold set -->
+  <rect x="70" y="210" width="320" height="250" rx="12" fill="#4a3826" stroke="#f2a65a" stroke-width="3"/>
+  <text x="100" y="262" font-size="24" font-weight="700" fill="#f2a65a">1</text>
+  <text x="130" y="262" font-size="32" font-weight="700" fill="#ffd9ae">gold set</text>
+  <g font-size="23" fill="#f3f5f8">
+    <text x="100" y="320">your questions and</text>
+    <text x="100" y="352">their right answers</text>
+    <text x="100" y="400" fill="#ffd9ae">validated, then frozen</text>
+    <text x="100" y="432" fill="#ffd9ae">by a content hash</text>
+  </g>
+
+  <!-- 2 run -->
+  <rect x="450" y="210" width="320" height="250" rx="12" fill="#1f3d52" stroke="#5ab8f2" stroke-width="3"/>
+  <text x="480" y="262" font-size="24" font-weight="700" fill="#5ab8f2">2</text>
+  <text x="510" y="262" font-size="32" font-weight="700" fill="#c4e6fb">run</text>
+  <g font-size="23" fill="#f3f5f8">
+    <text x="480" y="320">every question</text>
+    <text x="480" y="352">× every vendor × repeats</text>
+    <text x="480" y="400" fill="#c4e6fb">each one is a trial;</text>
+    <text x="480" y="432" fill="#c4e6fb">every response recorded</text>
+  </g>
+
+  <!-- 3 score -->
+  <rect x="830" y="210" width="320" height="250" rx="12" fill="#1e3d2b" stroke="#5fcf8b" stroke-width="3"/>
+  <text x="860" y="262" font-size="24" font-weight="700" fill="#5fcf8b">3</text>
+  <text x="890" y="262" font-size="32" font-weight="700" fill="#c8f2d8">score</text>
+  <g font-size="23" fill="#f3f5f8">
+    <text x="860" y="320">no LLM: precision,</text>
+    <text x="860" y="352">recall, hit@k, MRR, nDCG</text>
+    <text x="860" y="400" fill="#c8f2d8">plus latency, size</text>
+    <text x="860" y="432" fill="#c8f2d8">and $ per hit</text>
+  </g>
+
+  <!-- 4 compare -->
+  <rect x="1210" y="210" width="320" height="250" rx="12" fill="#3a3150" stroke="#b39ddb" stroke-width="3"/>
+  <text x="1240" y="262" font-size="24" font-weight="700" fill="#b39ddb">4</text>
+  <text x="1270" y="262" font-size="32" font-weight="700" fill="#e3dafa">compare</text>
+  <g font-size="23" fill="#f3f5f8">
+    <text x="1240" y="320">95% intervals</text>
+    <text x="1240" y="352">paired vendor test</text>
+    <text x="1240" y="400" fill="#e3dafa">pooled recall with</text>
+    <text x="1240" y="432" fill="#e3dafa">your page labels</text>
+  </g>
+
+  <g stroke="#9aa5b4" stroke-width="4">
+    <line x1="394" y1="335" x2="444" y2="335" marker-end="url(#g)"/>
+    <line x1="774" y1="335" x2="824" y2="335" marker-end="url(#g)"/>
+    <line x1="1154" y1="335" x2="1204" y2="335" marker-end="url(#g)"/>
+  </g>
+
+  <!-- replay loop -->
+  <path d="M610 464 V540 H990 V470" fill="none" stroke="#b39ddb" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#p)"/>
+  <text x="800" y="584" font-size="25" fill="#b39ddb" text-anchor="middle">replay: re-grade the recorded responses at any time, with no network and no credits</text>
+</svg>
