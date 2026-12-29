@@ -24,6 +24,7 @@ from searchdrift import pipeline
 from searchdrift.config import get_settings
 from searchdrift.db import DB, make_engine, make_sessionmaker
 from searchdrift.enums import RunMode, RunStatus, ScoringUnit
+from searchdrift.pooled import PooledReport, build_pools, pooled_recall, save_label, unlabeled
 from searchdrift.report import (
     Metric,
     RankingStability,
@@ -215,6 +216,63 @@ class CompareOut(BaseModel):
     only_in_a: int
     only_in_b: int
     ranking_stability: list[RankingStability]
+
+
+class PoolPageOut(BaseModel):
+    question_id: uuid.UUID
+    question_key: str
+    question: str
+    url: str  # canonical: send it back in PUT /labels
+    shown_url: str
+    title: str
+    text: str
+    vendors: list[str]
+    relevant: bool | None  # null = needs a label
+    source: str  # gold | label | unlabeled
+
+
+@app.get("/runs/{run_id}/pool")
+async def run_pool(run_id: uuid.UUID, db: DB, unlabeled_only: bool = False) -> list[PoolPageOut]:
+    """Every page vendors returned for the run's URL questions, with its relevance."""
+    await pipeline.get_run(db, run_id)
+    pools = await build_pools(db, run_id)
+    pairs = (
+        unlabeled(pools) if unlabeled_only else [(q, p) for q in pools for p in q.pages.values()]
+    )
+    return [
+        PoolPageOut(
+            question_id=q.question_id,
+            question_key=q.key,
+            question=q.text,
+            **{k: getattr(p, k) for k in ("url", "shown_url", "title", "text", "vendors")},
+            relevant=p.relevant,
+            source=p.source,
+        )
+        for q, p in pairs
+    ]
+
+
+class LabelIn(BaseModel):
+    question_id: uuid.UUID
+    url: str
+    relevant: bool
+
+
+@app.put("/labels", status_code=status.HTTP_204_NO_CONTENT)
+async def put_label(label: LabelIn, db: DB) -> None:
+    """Record or correct a person's verdict on one page of a URL question."""
+    try:
+        await save_label(db, label.question_id, label.url, label.relevant)
+    except LookupError as exc:
+        raise pipeline.NotFoundError(str(exc)) from None
+    await db.commit()
+
+
+@app.get("/runs/{run_id}/pooled-recall")
+async def run_pooled_recall(run_id: uuid.UUID, db: DB) -> PooledReport:
+    """Pooled recall per vendor, over the URL questions whose pages are all judged."""
+    await pipeline.get_run(db, run_id)
+    return pooled_recall(await build_pools(db, run_id))
 
 
 @app.get("/runs/{run_id}/vendor-comparison")

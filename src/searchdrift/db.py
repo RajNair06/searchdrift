@@ -7,6 +7,7 @@ authentication on every request.
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -26,6 +27,25 @@ class Base(DeclarativeBase):
     Alembic reads ``Base.metadata`` to know which tables exist, so it can
     generate migrations that create or alter them.
     """
+
+
+# Inside the package, so an installed SearchDrift (no git clone) can create its
+# tables too. alembic.ini at the repo root points here for `alembic` commands.
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+
+
+def upgrade_database() -> None:
+    """Create or update every table in DATABASE_URL. Safe to run again.
+
+    Synchronous on purpose: the migration environment (migrations/env.py)
+    starts its own event loop with asyncio.run().
+    """
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config()  # no alembic.ini needed: only where the scripts are
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    command.upgrade(config, "head")
 
 
 def make_engine(database_url: str) -> AsyncEngine:

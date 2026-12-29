@@ -62,7 +62,7 @@ services:
   # Runs once and exits. api and worker start only if it succeeded.
   migrate:
     <<: *app
-    command: ["alembic", "upgrade", "head"]
+    command: ["searchdrift", "db", "upgrade"]
     environment: *app-env
     depends_on:
       postgres: {condition: service_healthy}

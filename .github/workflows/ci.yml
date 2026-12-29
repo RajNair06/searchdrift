@@ -59,7 +59,7 @@ jobs:
           # Override DATABASE_URL to point to the CI Postgres (localhost:5432),
           # not our local dev port (15432). CI has no host Postgres conflict.
           DATABASE_URL: postgresql+asyncpg://searchdrift:searchdrift@localhost:5432/searchdrift
-        run: uv run alembic upgrade head
+        run: uv run searchdrift db upgrade
 
       - name: Run tests
         env:

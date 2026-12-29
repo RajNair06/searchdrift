@@ -12,10 +12,12 @@ import logging
 import signal
 import time
 import uuid
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from functools import wraps
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -24,10 +26,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from searchdrift import pipeline
 from searchdrift.config import get_settings
-from searchdrift.db import open_database
+from searchdrift.db import open_database, upgrade_database
 from searchdrift.enums import RunMode, RunStatus, ScoringUnit
 from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
 from searchdrift.ledger import BudgetExceededError
+from searchdrift.pooled import build_pools, pooled_recall, pooled_text, save_label, unlabeled
 from searchdrift.report import (
     Metric,
     compare_scores,
@@ -39,12 +42,15 @@ from searchdrift.report import (
     vendor_comparison_text,
 )
 from searchdrift.runner import RunError, new_worker_id, trial_counts
+from searchdrift.starter import write_starter_files
 from searchdrift.vendors import adapter_ids
 
 app = typer.Typer(no_args_is_help=True, help="Benchmark search APIs against a frozen gold set.")
 goldset_app = typer.Typer(no_args_is_help=True, help="Load, freeze and list gold sets.")
 vendors_app = typer.Typer(no_args_is_help=True, help="Sync vendors.yaml; kill switch.")
 run_app = typer.Typer(no_args_is_help=True, help="List, estimate, execute, replay, inspect runs.")
+db_app = typer.Typer(no_args_is_help=True, help="Create or update the database tables.")
+app.add_typer(db_app, name="db")
 app.add_typer(goldset_app, name="goldset")
 app.add_typer(vendors_app, name="vendors")
 app.add_typer(run_app, name="run")
@@ -123,6 +129,41 @@ VendorsFileOpt = Annotated[
 # ---------------------------------------------------------------------------
 # goldset
 # ---------------------------------------------------------------------------
+
+
+NEXT_STEPS = """
+Next:
+  1. docker compose up -d               start Postgres (or set DATABASE_URL in .env)
+  2. searchdrift db upgrade             create the tables
+  3. cp .env.example .env               then add the API keys of your vendors
+  4. edit vendors.yaml                  your vendors, prices and budgets
+  5. edit goldset.yaml                  your questions and their right answers
+  6. searchdrift goldset load goldset.yaml --freeze
+  7. searchdrift benchmark --max-usd 2  estimate, confirm, run live, report
+  8. searchdrift run compare-vendors RUN_ID --metric hit_at_1
+"""
+
+
+@app.command("init")
+def init(
+    folder: Annotated[Path, typer.Argument(help="Where to write the files")] = Path("."),
+    force: Annotated[bool, typer.Option(help="Overwrite files that exist")] = False,
+) -> None:
+    """Write starter files: vendors.yaml, goldset.yaml, .env.example, compose.yaml."""
+    for name, written in write_starter_files(folder, force).items():
+        typer.echo(f"  wrote {name}" if written else f"  kept  {name} (exists; --force overwrites)")
+    typer.echo(NEXT_STEPS)
+
+
+@db_app.command("upgrade")
+def db_upgrade() -> None:
+    """Create or update the tables in DATABASE_URL. Safe to run again."""
+    try:
+        upgrade_database()
+    except OSError as exc:  # connection refused
+        typer.secho(f"Error: can't connect ({exc}). Is Postgres running?", fg="red", err=True)
+        raise typer.Exit(1) from None
+    typer.echo("Database is up to date.")
 
 
 @goldset_app.command("load")
@@ -324,6 +365,86 @@ async def run_replay(run_id: uuid.UUID) -> int:
         return await _replay_report_compare(db, run_id)
 
 
+@run_app.command("pooled")
+@command
+async def run_pooled(run_id: uuid.UUID) -> None:
+    """Pooled recall per vendor: credit for good pages the gold answer doesn't list."""
+    async with _db() as db:
+        await pipeline.get_run(db, run_id)
+        report = pooled_recall(await build_pools(db, run_id))
+    typer.echo(pooled_text(report, run_id))
+
+
+async def _ask(question: str) -> str:
+    """y, n, s or q. In a thread: typer.prompt blocks, and commands run in the event loop."""
+    while True:
+        answer = (await asyncio.to_thread(typer.prompt, question)).strip().lower()
+        if answer in ("y", "n", "s", "q"):
+            return answer
+        typer.echo("Type y, n, s or q.")
+
+
+def _label_positions(todo: list) -> list[str]:
+    """'question 3/50 · page 2/4' for each (question, page) to label.
+
+    todo is grouped question by question (unlabeled() keeps that order), so one
+    count over the whole list read like hundreds of pages for one question.
+    """
+    per_question = Counter(q.key for q, _ in todo)
+    order = list(per_question)  # first-seen order = the order they are asked
+    seen: Counter = Counter()
+    positions = []
+    for q, _ in todo:
+        seen[q.key] += 1
+        positions.append(
+            f"question {order.index(q.key) + 1}/{len(order)}"
+            f" · page {seen[q.key]}/{per_question[q.key]}"
+        )
+    return positions
+
+
+@app.command("label")
+@command
+async def label(
+    run_id: uuid.UUID,
+    question: Annotated[str | None, typer.Option(help="Only this question key")] = None,
+) -> None:
+    """Judge the pages of a run's URL questions: is each one a right answer?
+
+    Each answer is saved at once: stop with q (or Ctrl-C) and continue later.
+    A page is judged once per question, for every run.
+    """
+    async with _db() as db:
+        await pipeline.get_run(db, run_id)
+        todo = [
+            (q, p) for q, p in unlabeled(await build_pools(db, run_id)) if question in (None, q.key)
+        ]
+        if not todo:
+            typer.echo(f"Nothing to label. Results: searchdrift run pooled {run_id}")
+            return
+        saved = 0
+        for i, ((q, page), where) in enumerate(zip(todo, _label_positions(todo), strict=True), 1):
+            gold = ", ".join(item["url"] for item in q.gold)
+            left = len(todo) - i + 1
+            typer.echo(
+                f"\n[{where} ({left} left)] {q.text}  ({q.key})\n"
+                f"  gold:  {gold}\n"
+                f"  page:  {page.shown_url}\n"
+                f"  title: {page.title}\n"
+                f"  text:  {page.text}\n"
+                f"  from:  {', '.join(page.vendors)}"
+            )
+            answer = await _ask("Right answer? y = yes, n = no, s = skip, q = quit")
+            if answer == "q":
+                break
+            if answer == "s":
+                continue
+            await save_label(db, q.question_id, page.url, answer == "y")
+            await db.commit()  # one by one: quitting never loses an answer
+            saved += 1
+    typer.echo(f"\n{saved} labels saved. Results: searchdrift run pooled {run_id}")
+
+
 @run_app.command("compare-vendors")
 @command
 async def run_compare_vendors(
@@ -450,8 +571,7 @@ async def benchmark(
 ) -> int:
     """Live benchmark: sync vendors → estimate → confirm → run → report → replay → compare.
 
-    ⚠️ Spends real credits after confirmation. Commit first: the run records
-    the git SHA, and uncommitted code is stored as "<sha>-dirty".
+    ⚠️ Spends real credits after confirmation.
     """
     if yes and max_usd is None:
         # Without a person to say "yes", a stated limit is the only guard.

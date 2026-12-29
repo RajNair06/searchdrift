@@ -520,3 +520,29 @@ class Score(Base):
             name="ck_scores_rank_metrics_together",
         ),
     )
+
+
+class HumanLabel(Base):
+    """A person's verdict: is this page a right answer to this question?
+
+    Used by pooled recall (Score.md §4.8): pages a vendor returned that are not
+    in the gold answer get credit only if a person marked them relevant. One
+    label per (question, page), reused by every run of the question: a page is
+    never judged twice. Pages that match the gold answer need no label.
+    """
+
+    __tablename__ = "human_labels"
+    __table_args__ = (
+        # One verdict per page. Also the conflict target of the upsert that
+        # lets a person correct a label.
+        UniqueConstraint("question_id", "url", name="uq_human_labels_question_url"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("questions.id", ondelete="RESTRICT")
+    )
+    url: Mapped[str] = mapped_column(Text)  # canonical_url(): one page, however it was written
+    relevant: Mapped[bool] = mapped_column(Boolean)
+    # When it was last set: a corrected label changes old runs' pooled recall.
+    labeled_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

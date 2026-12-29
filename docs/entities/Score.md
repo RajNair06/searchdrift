@@ -2,7 +2,7 @@
 
 > Status: **locked (2026-11-27)**. Built in week 2 (pure scorer in chunks 3–4,
 > table in chunk 5). **Changed 2026-12-21:** ranking, text-size and stability
-> metrics built (§4.5, §10); confidence intervals (§4.6, 2026-12-27); paired vendor comparison (§4.7, 2026-12-29); consumer profiles come with drift in week 5.
+> metrics built (§4.5, §10); confidence intervals (§4.6, 2026-12-27); paired vendor comparison (§4.7, 2026-12-29); pooled recall (§4.8, 2026-12-29); consumer profiles come with drift in week 5.
 
 ## 1. What it is
 
@@ -247,6 +247,28 @@ a 95% confidence interval, per vendor and scoring unit (`stats.py`,
   overlap (0.70–0.87 vs 0.51–0.70), yet paired Firecrawl is better
   (+0.18, +0.04..+0.33).
 
+### 4.8 Pooled recall (2026-12-29, v0.1)
+
+`searchdrift label RUN_ID`, `searchdrift run pooled RUN_ID`; API
+`GET /runs/{id}/pool`, `PUT /labels`, `GET /runs/{id}/pooled-recall`
+(`pooled.py`, labels in `human_labels`, see `HumanLabel.md`).
+
+- **Pool:** every distinct page (canonical URL) any vendor returned for a URL
+  question in one run, all repeats. Entity questions have none.
+- **Relevant:** matches the gold answer (`url_matches`, prefix rules
+  included), else a person's label. No LLM judge (cut for v0.1).
+- **Per trial:** relevant pages it returned ÷ relevant pages in the pool.
+  Vendor = mean over its trials; 95% bootstrap interval over questions.
+- **Left out:** questions with any unjudged page (recall unknown), and
+  questions where no vendor returned a relevant page (0 ÷ 0).
+- **Shown next to gold recall** (mean `Score.recall` on the same trials) and
+  "extra pages": labelled-relevant pages the vendor found that gold misses.
+- **Relative, so never a drift metric:** another vendor's new good page
+  lowers this vendor's score. A corrected label changes old runs' values too
+  (`labeled_at` records when).
+- Computed on demand, never stored. First real pool (run `6d34bc3a`): 681
+  pages, 105 match gold, 576 to label.
+
 ## 5. Fields
 
 | Field | Type | Null? | Why it exists | Week |
@@ -315,12 +337,14 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 | Average precision (MAP) | Rejected 2026-11-28: unclear meaning for entity questions (built for "documents = gold items"); `ndcg_at_5` covers the same need. |
 | Graded nDCG (official page = 2, related page = 1) | Needs graded gold: new authoring work for every URL question. |
 | LLM judge score | Week 6 stretch. Its own entity (`JudgeVerdict`), never mixed into this table. |
-| Pooled recall | **v0.1 must-ship, judged by humans (user decision 2026-12-27; was week 6 with the LLM judge, 2026-12-22). The LLM judge is cut, so a person labels each page y/n (`HumanLabel`); pages that match the gold answer count as relevant without a label.** Pool = every distinct page (canonical URL) any vendor returned for a question in one run. Pooled recall = relevant pages a vendor found ÷ relevant pages in the pool. URL questions only (entity answers are fixed). A separate, one-time comparison (CLI + API, e.g. `searchdrift run pooled RUN_ID`), **never a drift metric**: it is relative, so one vendor improving lowers the others' scores, and adding a vendor changes everyone's. Judgments stored once per (question, canonical URL), so the number is reproducible and a page is never judged twice. Pages judged relevant can go into the next gold set version (fixes §8's gold gaps for drift too). It rewards more relevant pages, not better ones. |
+| Pooled recall | **Built 2026-12-29 (§4.8).** Was: v0.1 must-ship with human labels (2026-12-27); week 6 with the LLM judge (2026-12-22). |
 | Per-vendor text limits | Rejected: one cut for all vendors (§4.1). Only the request differs: each vendor is asked for its query-relevant snippet. |
 | `scorer_version` column | Not needed while every run is scored by its own code (§6). |
 
 ## 10. Change log
 
+- **2026-12-29 — pooled recall (§4.8)** with human labels (`human_labels`,
+  migration `e5a364141b24`).
 - **2026-12-29 — paired vendor comparison (§4.7).**
 - **2026-12-27 — confidence intervals (§4.6).** Bootstrap over questions for
   every quality metric, computed in the report. New dependency: numpy.

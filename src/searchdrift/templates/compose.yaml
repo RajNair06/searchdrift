@@ -1,0 +1,33 @@
+# The database SearchDrift keeps everything in: gold sets, runs, recorded
+# vendor responses, scores, the credit ledger and your labels.
+#
+#   docker compose up -d       start it (data survives restarts)
+#   docker compose down        stop it (data is kept)
+#   docker compose down -v     stop it AND delete all data
+#
+# Host port 15432, not 5432, so it doesn't clash with a Postgres you may
+# already run. It matches the default DATABASE_URL in .env.example.
+# Any other Postgres works too: set DATABASE_URL. Use a DIRECT connection
+# URL, not a pooler's (e.g. Neon/Supabase "pooled" URLs): SearchDrift uses
+# Postgres advisory locks, which a transaction pooler breaks.
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      # Local-only credentials. Never reuse them anywhere real.
+      POSTGRES_USER: searchdrift
+      POSTGRES_PASSWORD: searchdrift
+      POSTGRES_DB: searchdrift
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - searchdrift-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "searchdrift"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  searchdrift-data:

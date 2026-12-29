@@ -1,0 +1,51 @@
+# Your gold set: the questions to ask every vendor, and the answers that
+# count as right. SearchDrift scores each vendor against this file.
+#
+#   searchdrift goldset load goldset.yaml            check it and save it
+#   searchdrift goldset load goldset.yaml --freeze   lock it for runs (one-way)
+#
+# Freezing locks the questions by a content hash: every run of this version
+# uses exactly the same exam. To change a frozen gold set, copy it, raise
+# `version` and load it as a new one.
+#
+# Good questions:
+#   - Come from your real users' queries: that is what you are choosing a
+#     search API for.
+#   - Have a settled answer that won't change next month.
+#   - About 50+ per kind: with fewer, the confidence intervals are wide.
+#
+# Two kinds of question (scoring_unit):
+#   entities  the answer is a name. A result is right if its title or the
+#             start of its text mentions one of the aliases (whole words;
+#             case and punctuation ignored, accents NOT: add "Jose" and
+#             "José" both if you need them). `name` is only a label and
+#             must be one of the aliases.
+#   urls      the answer is a page. A result is right if its URL is that
+#             page (www., http/https, a trailing / and #fragments ignored).
+#             `match: prefix` also accepts any page under the URL's path
+#             (never at a site root: that would accept the whole site).
+#
+# verification: how you checked the answer (a source). Freezing REFUSES any
+# question whose verification still contains UNVERIFIED, so replace it
+# after you check each answer yourself. Keep the quotes: a text with ": "
+# in it ("checked: https://...") is not valid YAML without them.
+
+version: 1
+description: My first gold set.
+
+questions:
+  - key: python-creator              # short, unique, never reused
+    text: Who created the Python programming language?
+    scoring_unit: entities
+    gold:
+      - {name: Guido van Rossum, aliases: [Guido van Rossum, van Rossum]}
+    verification: "UNVERIFIED - e.g. https://docs.python.org/3/faq/general.html"
+
+  - key: asyncio-docs
+    text: Where is the official documentation for Python's asyncio library?
+    scoring_unit: urls
+    gold:
+      - {url: "https://docs.python.org/3/library/asyncio.html"}
+      # Several right pages? List each one. A vendor gets full recall only
+      # if it returns all of them.
+    verification: "UNVERIFIED - open the page and check it"

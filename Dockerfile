@@ -18,8 +18,6 @@ WORKDIR /app
 # Not root: a bug in a dependency then can't change the image's own files.
 RUN useradd --no-create-home app
 COPY --from=build /app/.venv ./.venv
-COPY alembic.ini ./
-COPY alembic ./alembic
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 # The image has no .git; every run must still record which code made it.
 ARG CODE_VERSION=unknown

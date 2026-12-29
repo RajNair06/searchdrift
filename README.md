@@ -21,6 +21,8 @@ the same frozen question set can be compared with each other.
   hash, so it can never change under you.
 - **Scores deterministically:** precision, recall, F1, hit@k, MRR and nDCG@5
   for each answer, computed from the vendor's results without an LLM.
+- **Credits good pages the gold answer misses** (pooled recall): you label
+  the extra pages vendors return, once, and each vendor gets credit for them.
 - **Shows how sure each score is:** a 95% confidence interval on every
   quality metric, and a paired test that says whether vendor A is measurably
   better than vendor B on your questions, or that you can't tell yet.
@@ -35,13 +37,37 @@ the same frozen question set can be compared with each other.
 
 ![Timeline of one trial: worker A claims it, sends heartbeats, then goes silent. Its lease expires, worker B claims the trial and saves the result. Worker A wakes up late and its result is rejected.](docs/images/worker-takeover.png)
 
+## Quickstart: compare search APIs on your own questions
+
+You need Python 3.12, [uv](https://docs.astral.sh/uv/), Docker, and an API
+key for each vendor you want to test.
+
+```bash
+uv tool install git+https://github.com/RajNair06/searchdrift   # PyPI: coming with v0.1.0
+
+mkdir my-search-eval && cd my-search-eval
+searchdrift init                 # vendors.yaml, goldset.yaml, .env.example, compose.yaml
+docker compose up -d             # Postgres (or point DATABASE_URL at your own)
+searchdrift db upgrade           # create the tables
+
+cp .env.example .env             # add your API keys
+# edit vendors.yaml: your vendors, prices and budgets
+# edit goldset.yaml: your questions and their right answers (see the comments)
+searchdrift goldset load goldset.yaml --freeze
+
+searchdrift benchmark --max-usd 2                          # estimate, confirm, run, report
+searchdrift run compare-vendors RUN_ID --metric hit_at_1   # who is better, and is it real?
+```
+
+`benchmark` shows the cost before it spends anything and asks you to confirm.
+Every response is recorded, so reports, replays and comparisons afterwards
+are free. Use a direct Postgres URL, not a pooler's (Neon/Supabase "pooled"
+URLs break the advisory locks SearchDrift uses).
+
+The rest of this README works from a clone of this repository (`uv run
+searchdrift ...`), which also has our own 100-question gold set.
+
 ## Not built yet
-
-Planned for v0.1:
-
-- **Pooled recall**: credit for good pages that are missing from the gold
-  answers (URL questions, relevance labelled by a person).
-- `searchdrift init`, a gold-set template and a quickstart.
 
 Later (v0.2): **drift detection**, a frozen baseline and a clear "this vendor
 changed" or "this is normal noise".
@@ -66,7 +92,7 @@ docker compose up -d                 # Postgres on :15432, Redis on :16379
 docker compose ps                    # wait until both show "healthy"
 
 cp .env.example .env                 # then add the API keys you have
-uv run alembic upgrade head          # create the database schema
+uv run searchdrift db upgrade        # create the database tables
 
 uv run searchdrift vendors sync      # vendors.yaml → database
 uv run searchdrift goldset load goldsets/v1.yaml --freeze
@@ -238,6 +264,34 @@ serper     firecrawl        100  0.810  0.790     +0.020  -0.030..+0.070  no cle
 - "no clear difference" means your questions can't tell the two apart. It
   doesn't mean they are equal; more questions might.
 
+### Pooled recall: credit for pages the gold answer doesn't list
+
+A URL question's gold answer names one or a few pages. A vendor that returns
+another good page (a mirror, the same docs at a new address) gets no credit
+for it. Pooled recall fixes that, with your help:
+
+```bash
+uv run searchdrift label RUN_ID              # y/n for each page not in the gold answer
+uv run searchdrift label RUN_ID --question asyncio-docs   # one question at a time
+uv run searchdrift run pooled RUN_ID         # the result
+```
+
+```
+Pooled recall, URL questions: 50 of 50 fully labelled
+vendor     questions gold recall pooled recall 95% interval extra pages
+…
+```
+
+- The **pool** of a question is every page any vendor returned for it. Pages
+  that match the gold answer count automatically; you judge the rest.
+- Each answer is saved at once: quit with `q` and continue later. A page is
+  judged once per question and reused by every run.
+- **pooled recall** = relevant pages a vendor returned ÷ relevant pages any
+  vendor returned. Questions with a page still unjudged are left out.
+- It is **relative**: one vendor finding a new good page lowers the others'
+  score. Use it to compare vendors within one run, never to track one over
+  time.
+
 ### 4. Replay, re-grade and compare (free)
 
 ```bash
@@ -277,6 +331,9 @@ uv run uvicorn searchdrift.api.app:app         # http://localhost:8000/docs
 | GET | `/runs/{id}` | Status, config, trial counts |
 | GET | `/runs/{id}/report` | Per-vendor quality, ranking, latency, text size, cost; failures |
 | GET | `/runs/{id}/vendor-comparison` | Every vendor pair on one metric (`metric`, `unit`): difference, interval, verdict |
+| GET | `/runs/{id}/pool` | Pages of the URL questions and their relevance (`unlabeled_only`) |
+| PUT | `/labels` | Judge one page: `{question_id, url, relevant}` |
+| GET | `/runs/{id}/pooled-recall` | Pooled recall per vendor |
 | GET | `/runs/{a}/compare/{b}` | Trial-by-trial score comparison, and how alike the pages are |
 
 Creating a run needs a spending limit, `max_usd`. A request whose estimate is
@@ -328,7 +385,9 @@ workers are running on the same database: they would pick up the tests' runs.
 
 ## Write your own gold set
 
-A gold set is a YAML file. Copy the format of `goldsets/v1.yaml`:
+A gold set is a YAML file. `searchdrift init` writes `goldset.yaml`, a
+template that explains every field in its comments. Or copy the format of
+`goldsets/v1.yaml`:
 
 ```yaml
 version: 2
@@ -371,7 +430,7 @@ uv run searchdrift goldset load goldsets/v2.yaml --freeze   # validate, hash, fr
 | `No frozen gold set` | `uv run searchdrift goldset load goldsets/v1.yaml --freeze` |
 | `Rate limiter unreachable` | Redis isn't running: `docker compose up -d`. With one worker you can also remove `REDIS_URL`. |
 | `Another worker is running. Several workers need Redis` | Set `REDIS_URL` for every worker, or stop the other one. |
-| A table or column is missing | `uv run alembic upgrade head` |
+| A table or column is missing | `uv run searchdrift db upgrade` |
 
 ## Development
 
@@ -397,6 +456,10 @@ src/searchdrift/
   ledger.py         budget check + credit reservation
   ratelimit.py      token bucket per vendor: in Redis, or in memory for one worker
   scoring.py        precision / recall / F1, MRR, nDCG, text size
+  stats.py          bootstrap confidence intervals, paired vendor comparison
+  pooled.py         pooled recall: the pool of pages, your labels
+  starter.py        `searchdrift init` (files in templates/)
+  migrations/       database migrations (`searchdrift db upgrade`)
   stability.py      how alike two result lists are (URL overlap, RBO)
   vendor_config.py  vendors.yaml loading + sync
   gold.py           gold-set YAML validation (gold_store.py: load + freeze)

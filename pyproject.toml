@@ -38,6 +38,8 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Migrations are generated files, written once and never edited.
+extend-exclude = ["src/searchdrift/migrations"]
 
 [tool.ruff.lint]
 # E/F: pyflakes + pycodestyle errors, I: import sorting, B: common bugs,

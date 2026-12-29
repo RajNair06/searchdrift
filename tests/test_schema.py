@@ -25,7 +25,7 @@ from searchdrift.models import (
 
 
 async def test_all_tables_exist(db: AsyncSession):
-    """Verify all 8 tables were created by the migrations."""
+    """Verify all 9 tables were created by the migrations."""
     result = await db.execute(
         text("""
             SELECT table_name
@@ -40,6 +40,7 @@ async def test_all_tables_exist(db: AsyncSession):
     expected = [
         "cassettes",
         "gold_sets",
+        "human_labels",
         "ledger_entries",
         "questions",
         "runs",
