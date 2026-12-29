@@ -9,7 +9,6 @@
 <meta property="og:title" content="SearchDrift">
 <meta property="og:description" content="Give every search API the same exam. Find out which one your AI should trust, and how sure you can be.">
 <meta property="og:type" content="website">
-<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +21,7 @@
 
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="#top" aria-label="SearchDrift, back to top"><img src="assets/logo.svg" alt=""><span>Search<b>Drift</b></span></a>
+    <a class="brand" href="#top" aria-label="SearchDrift, back to top"><img src="assets/logo.png" alt=""><span>Search<b>Drift</b></span></a>
     <nav class="nav" aria-label="Sections">
       <a href="#problem">Problem</a>
       <a href="#how">How it works</a>
@@ -39,9 +38,6 @@
 <main id="main">
 
 <section class="hero" id="top">
-  <div class="art" aria-hidden="true">
-    <div class="disc"></div><div class="dot"></div><div class="bar">SAME QUESTIONS · EVERY VENDOR · SAME RULES</div>
-  </div>
   <div class="hero-in">
     <p class="kicker">Open source · MIT</p>
     <h1>Which search API should your AI <em>trust?</em></h1>
@@ -50,6 +46,32 @@
       <a class="btn solid" href="#start">Get started</a>
       <a class="btn" href="#how">How it works</a>
     </div>
+    <figure class="art" aria-hidden="true">
+      <svg viewBox="0 0 520 586" xmlns="http://www.w3.org/2000/svg">
+        <g stroke="#2b3437" stroke-width="1">
+          <line x1="120" y1="0" x2="120" y2="580"/><line x1="246.7" y1="0" x2="246.7" y2="580"/>
+          <line x1="373.3" y1="0" x2="373.3" y2="580"/><line x1="500" y1="0" x2="500" y2="580"/>
+          <line x1="0" y1="392" x2="520" y2="392"/>
+        </g>
+        <rect x="70" y="36" width="96" height="96" fill="#e2553f"/>
+        <circle cx="280" cy="196" r="136" fill="none" stroke="#4fb3ba" stroke-width="40"/>
+        <circle cx="280" cy="196" r="22" fill="#eef1f2"/>
+        <text x="0" y="378" fill="#9aa3a7" font-size="16" font-weight="700" letter-spacing="1.6">HIT@1 · 95% INTERVAL</text>
+        <g font-size="15" font-weight="700" letter-spacing=".6" fill="#9aa3a7">
+          <text x="0" y="434">EXA</text><text x="0" y="474">SERPER</text>
+          <text x="0" y="514">FIRECRAWL</text><text x="0" y="554">TAVILY</text>
+        </g>
+        <g fill="#4fb3ba">
+          <rect x="468.3" y="426" width="31.7" height="8" opacity=".38"/><circle cx="487.3" cy="430" r="7"/>
+          <rect x="329" y="466" width="95" height="8" opacity=".38"/><circle cx="379.7" cy="470" r="7"/>
+          <rect x="310" y="506" width="107.7" height="8" opacity=".38"/><circle cx="367" cy="510" r="7"/>
+          <rect x="189.7" y="546" width="120.3" height="8" opacity=".38"/><circle cx="253" cy="550" r="7"/>
+        </g>
+        <g font-size="14" fill="#9aa3a7" text-anchor="middle">
+          <text x="120" y="584">0.4</text><text x="246.7" y="584">0.6</text><text x="373.3" y="584">0.8</text><text x="500" y="584" text-anchor="end">1.0</text>
+        </g>
+      </svg>
+    </figure>
   </div>
 </section>
 
@@ -267,7 +289,7 @@ searchdrift goldset load goldset.yaml --freeze</code></pre></li>
 
 <footer class="foot">
   <div class="foot-in">
-    <a class="brand" href="#top"><img src="assets/logo.svg" alt=""><span>Search<b>Drift</b></span></a>
+    <a class="brand" href="#top"><img src="assets/logo.png" alt=""><span>Search<b>Drift</b></span></a>
     <nav aria-label="Footer">
       <a href="https://github.com/RajNair06/searchdrift">GitHub</a>
       <a href="https://github.com/RajNair06/searchdrift#readme">README</a>

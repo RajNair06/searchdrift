@@ -70,17 +70,17 @@ strong { font-weight: 700; }
 .btn { display: inline-block; font-weight: 700; text-decoration: none; padding: 14px 22px; border: 2px solid var(--teal); color: var(--teal); }
 .btn.solid { background: var(--teal); color: var(--bg); }
 .btn:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-/* constructivist composition, decoration only */
-.art { position: absolute; inset: 0; pointer-events: none; }
-.art .disc { position: absolute; right: -6vw; top: 8%; width: min(46vw, 560px); aspect-ratio: 1; border-radius: 50%; border: clamp(28px, 4vw, 54px) solid var(--teal-dim); }
-.art .dot { position: absolute; right: calc(-6vw + min(46vw, 560px) / 2 - 34px); top: calc(8% + min(46vw, 560px) / 2 - 34px); width: 68px; height: 68px; border-radius: 50%; background: var(--ink); opacity: .9; }
-.art .bar { position: absolute; right: -4vw; top: 50%; width: min(60vw, 820px); height: clamp(30px, 3.4vw, 46px); background: var(--red); transform: rotate(-24deg); transform-origin: right center; display: flex; align-items: center; padding-left: clamp(16px, 2vw, 28px); font-weight: 800; font-size: clamp(11px, 1.1vw, 15px); letter-spacing: .3em; color: var(--bg); white-space: nowrap; overflow: hidden; }
-@media (max-width: 760px) {
-  .hero h1, .lede { grid-column: 1 / -1; }
-  .art .disc { right: -30vw; top: -6%; width: 80vw; opacity: .55; }
-  .art .dot { display: none; }
-  .hero-in { padding-bottom: 104px; }
-  .art .bar { top: auto; right: auto; left: 26vw; bottom: 18px; width: 90vw; height: 26px; font-size: 10px; transform: rotate(-12deg); transform-origin: left center; }
+/* hero figure: the logo's lens over a small interval plot (decoration; the
+   same numbers are in section 03 with real labels) */
+.hero h1 { grid-column: 1 / span 7; font-size: clamp(42px, 6.4vw, 86px); }
+.lede { grid-column: 1 / span 7; }
+.cta { grid-column: 1 / span 7; }
+.kicker { grid-column: 1 / span 7; }
+.art { grid-column: 9 / -1; grid-row: 1 / span 4; align-self: center; margin: 0; }
+.art svg { width: 100%; height: auto; font-family: var(--sans); }
+@media (max-width: 860px) {
+  .kicker, .hero h1, .lede, .cta { grid-column: 1 / -1; }
+  .art { grid-column: 1 / -1; grid-row: auto; width: 100%; max-width: 320px; margin-top: 32px; }
 }
 
 /* ---------- facts strip ---------- */

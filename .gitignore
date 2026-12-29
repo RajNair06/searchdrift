@@ -26,3 +26,6 @@ __pycache__/
 # Local-only OpenCode files (not committed)
 opencode.json
 PROGRESS.md
+
+# Windows download markers (WSL)
+*:Zone.Identifier

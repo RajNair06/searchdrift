@@ -1,4 +1,4 @@
-<img src="site/assets/logo.svg" width="64" height="64" alt="SearchDrift logo: a search lens with a target in its centre and a red diagonal handle">
+<img src="site/assets/logo-tile.png" width="72" height="72" alt="SearchDrift logo: a teal search lens with a white target in its centre and a red handle">
 
 # SearchDrift
 
