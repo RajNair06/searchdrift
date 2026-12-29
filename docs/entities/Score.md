@@ -2,7 +2,7 @@
 
 > Status: **locked (2026-11-27)**. Built in week 2 (pure scorer in chunks 3–4,
 > table in chunk 5). **Changed 2026-12-21:** ranking, text-size and stability
-> metrics built (§4.5, §10); confidence intervals (§4.6, 2026-12-27); consumer profiles come with drift in week 5.
+> metrics built (§4.5, §10); confidence intervals (§4.6, 2026-12-27); paired vendor comparison (§4.7, 2026-12-29); consumer profiles come with drift in week 5.
 
 ## 1. What it is
 
@@ -224,6 +224,29 @@ a 95% confidence interval, per vendor and scoring unit (`stats.py`,
   difference; the paired comparison (v0.1 chunk 2) is the test for "is A
   better than B on these questions?".
 
+### 4.7 Paired vendor comparison (2026-12-29, v0.1)
+
+`searchdrift run compare-vendors RUN_ID --metric M [--unit U]` and
+`GET /runs/{id}/vendor-comparison` (`stats.paired_bootstrap_ci`,
+`report.compare_vendors`). Computed on demand, never stored.
+
+- **Paired:** each resample draws questions once and scores both vendors on
+  them, so question difficulty cancels out of the difference. Only questions
+  scored for BOTH vendors count; the shown scores are means over those.
+- **One metric, chosen before looking.** 6 pairs × 8 metrics would be 48
+  tests; some would "win" by luck.
+- **Bonferroni over the pairs:** k pairs → each interval at 1 − 0.05/k (99.2%
+  for 6 pairs), so P(any false win) ≤ 5%. Simple and conservative; Holm/BH
+  stay with drift (v0.2).
+- **10,000 resamples** (not 2,000): the corrected tails are 0.42%, and 2,000
+  would leave about 8 resamples in each.
+- **Verdict:** "<A> better" only if the whole interval is above 0 (an end at
+  exactly 0 counts as "no clear difference"). The better vendor is printed
+  first, so differences are never negative.
+- **Real effect (run `6d34bc3a`):** Firecrawl vs Tavily hit@1 intervals
+  overlap (0.70–0.87 vs 0.51–0.70), yet paired Firecrawl is better
+  (+0.18, +0.04..+0.33).
+
 ## 5. Fields
 
 | Field | Type | Null? | Why it exists | Week |
@@ -298,6 +321,7 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 
 ## 10. Change log
 
+- **2026-12-29 — paired vendor comparison (§4.7).**
 - **2026-12-27 — confidence intervals (§4.6).** Bootstrap over questions for
   every quality metric, computed in the report. New dependency: numpy.
 - **2026-12-27 — pooled recall moved into v0.1, human labels.** The user cut scope to ship an eval system first (`docs/plan.md`, note above Week 1). The LLM judge is cut, so relevance labels for the pool come from a person. See §9.

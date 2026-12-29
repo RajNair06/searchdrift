@@ -23,10 +23,13 @@ from sqlalchemy import text
 from searchdrift import pipeline
 from searchdrift.config import get_settings
 from searchdrift.db import DB, make_engine, make_sessionmaker
-from searchdrift.enums import RunMode, RunStatus
+from searchdrift.enums import RunMode, RunStatus, ScoringUnit
 from searchdrift.report import (
+    Metric,
     RankingStability,
+    VendorComparison,
     compare_scores,
+    compare_vendors,
     failures,
     ranking_stability,
     repeat_stability,
@@ -212,6 +215,18 @@ class CompareOut(BaseModel):
     only_in_a: int
     only_in_b: int
     ranking_stability: list[RankingStability]
+
+
+@app.get("/runs/{run_id}/vendor-comparison")
+async def run_vendor_comparison(
+    run_id: uuid.UUID, db: DB, metric: Metric = Metric.f1, unit: ScoringUnit | None = None
+) -> list[VendorComparison]:
+    """Every pair of vendors on ONE metric (paired bootstrap, corrected for the pairs).
+
+    unit: only that question type; empty = all questions.
+    """
+    await pipeline.get_run(db, run_id)
+    return await compare_vendors(db, run_id, metric, unit)
 
 
 @app.get("/runs/{run_a}/compare/{run_b}")

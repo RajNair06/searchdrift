@@ -270,3 +270,9 @@ The pre-check just avoids obviously doomed runs.
 - **2026-12-20: `code_version` in a container.** A Docker image has no git
   repository, so the SHA is baked in at build time (`CODE_VERSION`). Built
   without it, runs record `unknown`.
+- **2026-12-29: `code_version` outside our own repository (v0.1 chunk 3).**
+  git is now asked about SearchDrift's own folder (`runner.PACKAGE_DIR`), not
+  the current folder, and only if that folder's files are tracked there.
+  Otherwise the installed version is recorded (`searchdrift==0.1.0`). Before,
+  a user running SearchDrift from their own project got THEIR SHA, and a
+  folder without git (or a machine without git) made `create_run` fail.

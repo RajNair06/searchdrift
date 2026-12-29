@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from searchdrift.report import CI_METRICS
-from searchdrift.stats import bootstrap_ci, bootstrap_cis
+from searchdrift.stats import bootstrap_ci, bootstrap_cis, paired_bootstrap_ci
 
 
 def coin(n: int) -> list[list[float]]:
@@ -75,3 +75,40 @@ class TestCIMetrics:
         assert CI_METRICS["hit_at_1"](old) is None
         assert CI_METRICS["mrr"](old) is None
         assert CI_METRICS["f1"](old) == 0.33
+
+
+class TestPairedBootstrap:
+    def test_identical_vendors_no_difference(self):
+        scores = [[(i * i % 17) / 17] for i in range(50)]
+        assert paired_bootstrap_ci(scores, scores) == pytest.approx((0.0, 0.0, 0.0))
+
+    def test_pairing_cancels_question_difficulty(self):
+        """B is always 0.05 below A. Questions range from easy to hard.
+
+        Each vendor's own interval is wide (hard and easy questions vary a lot)
+        and the two overlap; paired, every question differs by exactly 0.05.
+        """
+        a = [[(i * i % 17) / 17] for i in range(50)]
+        b = [[x - 0.05 for x in q] for q in a]
+        assert paired_bootstrap_ci(a, b) == pytest.approx((0.05, 0.05, 0.05))
+        low_a, _ = bootstrap_ci(a)
+        _, high_b = bootstrap_ci(b)
+        assert high_b > low_a  # the separate intervals overlap: "can't tell"
+
+    def test_sign_follows_a_minus_b(self):
+        a, b = coin(100), [[1.0]] * 100  # B is right on every question
+        difference, low, high = paired_bootstrap_ci(a, b)
+        assert difference == pytest.approx(-0.5) and high < 0
+
+    def test_only_shared_questions(self):
+        # Question 2: B failed (no value), so it is left out for BOTH.
+        assert paired_bootstrap_ci([[1.0], [0.0], [1.0]], [[1.0], [0.0], []]) == pytest.approx(
+            (0.0, 0.0, 0.0)
+        )
+        assert paired_bootstrap_ci([[1.0]], [[]]) is None
+
+    def test_wider_interval_for_more_pairs(self):
+        a, b = coin(100), [[0.5]] * 100
+        _, low95, high95 = paired_bootstrap_ci(a, b, confidence=0.95)
+        _, low99, high99 = paired_bootstrap_ci(a, b, confidence=1 - 0.05 / 6)
+        assert low99 < low95 and high99 > high95

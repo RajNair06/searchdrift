@@ -19,8 +19,11 @@ the same frozen question set can be compared with each other.
 - **Uses a frozen gold set:** 100 questions whose answers are settled
   (`goldsets/v1.yaml`). The gold set is versioned and locked by a content
   hash, so it can never change under you.
-- **Scores deterministically:** precision, recall and F1 for each answer,
-  computed from the vendor's results without an LLM.
+- **Scores deterministically:** precision, recall, F1, hit@k, MRR and nDCG@5
+  for each answer, computed from the vendor's results without an LLM.
+- **Shows how sure each score is:** a 95% confidence interval on every
+  quality metric, and a paired test that says whether vendor A is measurably
+  better than vendor B on your questions, or that you can't tell yet.
 - **Records every vendor response** (a "cassette"). Any run can be replayed and
   re-graded for free, with no network and no credits.
 - **Never overspends:** before every live call, SearchDrift checks your budget
@@ -36,8 +39,6 @@ the same frozen question set can be compared with each other.
 
 Planned for v0.1:
 
-- **Confidence intervals** on every score, and a paired comparison that
-  says whether vendor A is measurably better than vendor B on your questions.
 - **Pooled recall**: credit for good pages that are missing from the gold
   answers (URL questions, relevance labelled by a person).
 - `searchdrift init`, a gold-set template and a quickstart.
@@ -210,6 +211,33 @@ exa        entities   …
   every question was right, not certainty: with 50 questions the true rate
   could still be about 94%.
 
+### Which vendor is better? (free)
+
+```bash
+uv run searchdrift run compare-vendors RUN_ID --metric hit_at_1   # --unit urls|entities
+```
+
+```
+Paired comparison on hit@1, all questions (99.2% intervals: 95% across 6 pairs, 10000 resamples):
+better     worse      questions        scores difference        interval  verdict
+exa        tavily           100  0.980  0.610     +0.370  +0.250..+0.500  exa better
+firecrawl  tavily           100  0.790  0.610     +0.180  +0.037..+0.330  firecrawl better
+serper     firecrawl        100  0.810  0.790     +0.020  -0.030..+0.070  no clear difference
+…
+```
+
+- Both vendors are scored on the **same questions**, so a hard question
+  lowers both and cancels out. That makes this test much sharper than
+  comparing two intervals by eye: Firecrawl's and Tavily's hit@1 intervals
+  overlap, but paired, Firecrawl is better.
+- **Pick ONE metric before you look,** the one your use case needs (hit@1
+  for an agent that reads the top result, hit@5 for RAG, recall for research).
+  Testing every metric and keeping the one that "wins" finds luck.
+- The intervals are widened for the number of pairs (6 pairs for 4 vendors),
+  so the chance of any false "better" stays at most 5%.
+- "no clear difference" means your questions can't tell the two apart. It
+  doesn't mean they are equal; more questions might.
+
 ### 4. Replay, re-grade and compare (free)
 
 ```bash
@@ -248,6 +276,7 @@ uv run uvicorn searchdrift.api.app:app         # http://localhost:8000/docs
 | GET | `/runs` | Past runs, newest first (`limit`, `mode`, `status`) |
 | GET | `/runs/{id}` | Status, config, trial counts |
 | GET | `/runs/{id}/report` | Per-vendor quality, ranking, latency, text size, cost; failures |
+| GET | `/runs/{id}/vendor-comparison` | Every vendor pair on one metric (`metric`, `unit`): difference, interval, verdict |
 | GET | `/runs/{a}/compare/{b}` | Trial-by-trial score comparison, and how alike the pages are |
 
 Creating a run needs a spending limit, `max_usd`. A request whose estimate is

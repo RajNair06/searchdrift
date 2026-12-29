@@ -60,3 +60,47 @@ def bootstrap_cis(
 ) -> dict[str, tuple[float, float] | None]:
     """bootstrap_ci() for several metrics: {metric: per-question values} → {metric: interval}."""
     return {metric: bootstrap_ci(groups, **kwargs) for metric, groups in per_question.items()}
+
+
+# More resamples for paired comparisons: their intervals are wider than 95%
+# (see paired_bootstrap_ci), so each tail holds fewer resamples. 10,000 keeps
+# about 40 in each tail even with 6 vendor pairs.
+PAIRED_RESAMPLES = 10_000
+
+
+def paired_bootstrap_ci(
+    a: Sequence[Sequence[float]],
+    b: Sequence[Sequence[float]],
+    *,
+    resamples: int = PAIRED_RESAMPLES,
+    confidence: float = CONFIDENCE,
+    seed: int = SEED,
+) -> tuple[float, float, float] | None:
+    """(difference, low, high) of mean(a) - mean(b), measured on the SAME questions.
+
+    ``a[i]`` and ``b[i]`` are the trial values of two vendors on question i.
+    Each resample draws questions once and scores BOTH vendors on them, so a
+    hard question lowers both scores and cancels out of the difference. That
+    is why a paired interval is much narrower than comparing two separate
+    intervals: only the questions where the vendors disagree move it.
+
+    Only questions with values for both vendors count (a question one vendor
+    failed has nothing to pair with). None if no question is shared.
+    """
+    pairs = [(x, y) for x, y in zip(a, b, strict=True) if len(x) > 0 and len(y) > 0]
+    if not pairs:
+        return None
+    picks = np.random.default_rng(seed).integers(0, len(pairs), size=(resamples, len(pairs)))
+
+    def means(side: int) -> tuple[float, np.ndarray]:
+        """One vendor: (mean over all shared questions, mean in each resample)."""
+        sums = np.array([sum(p[side]) for p in pairs], dtype=float)
+        counts = np.array([len(p[side]) for p in pairs], dtype=float)
+        return sums.sum() / counts.sum(), sums[picks].sum(axis=1) / counts[picks].sum(axis=1)
+
+    (mean_a, resampled_a), (mean_b, resampled_b) = means(0), means(1)
+    diffs = resampled_a - resampled_b  # same questions in both: the pairing
+    tail = (1 - confidence) / 2
+    low, high = np.quantile(diffs, [tail, 1 - tail])
+    difference = mean_a - mean_b
+    return float(difference), float(low), float(high)

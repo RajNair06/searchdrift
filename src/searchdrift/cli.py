@@ -25,15 +25,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from searchdrift import pipeline
 from searchdrift.config import get_settings
 from searchdrift.db import open_database
-from searchdrift.enums import RunMode, RunStatus
+from searchdrift.enums import RunMode, RunStatus, ScoringUnit
 from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
 from searchdrift.ledger import BudgetExceededError
 from searchdrift.report import (
+    Metric,
     compare_scores,
+    compare_vendors,
     comparison_text,
     ranking_stability,
     report_text,
     stability_text,
+    vendor_comparison_text,
 )
 from searchdrift.runner import RunError, new_worker_id, trial_counts
 from searchdrift.vendors import adapter_ids
@@ -319,6 +322,22 @@ async def run_replay(run_id: uuid.UUID) -> int:
     """
     async with _db() as db:
         return await _replay_report_compare(db, run_id)
+
+
+@run_app.command("compare-vendors")
+@command
+async def run_compare_vendors(
+    run_id: uuid.UUID,
+    metric: Annotated[
+        Metric, typer.Option(help="The ONE metric to test; choose it first")
+    ] = Metric.f1,
+    unit: Annotated[ScoringUnit | None, typer.Option(help="Only this question type")] = None,
+) -> None:
+    """Is vendor A better than B on the same questions? Every pair, one metric."""
+    async with _db() as db:
+        await pipeline.get_run(db, run_id)
+        rows = await compare_vendors(db, run_id, metric, unit)
+    typer.echo(vendor_comparison_text(rows, metric, unit))
 
 
 @run_app.command("compare")

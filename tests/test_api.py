@@ -92,6 +92,9 @@ async def test_run_show_report_and_compare(db, client):
     report = await client.get(f"/runs/{run_id}/report")
     compare = await client.get(f"/runs/{run_id}/compare/{run_id}")
     missing = await client.get("/runs/00000000-0000-0000-0000-000000000000")
+    pairs = await client.get(f"/runs/{run_id}/vendor-comparison", params={"metric": "hit_at_1"})
+    bad_metric = await client.get(f"/runs/{run_id}/vendor-comparison", params={"metric": "acc"})
+    no_run = await client.get("/runs/00000000-0000-0000-0000-000000000000/vendor-comparison")
 
     assert show.status_code == 200 and show.json()["gold_set_version"] == 77904
     assert report.status_code == 200 and report.json()["run_id"] == run_id
@@ -101,6 +104,8 @@ async def test_run_show_report_and_compare(db, client):
     assert {"hit_at_5", "mrr", "ndcg_at_5", "p95_latency_ms", "usd_per_hit", "ci95"} <= row.keys()
     assert row["success_rate"] is None  # nothing finished: no division by zero
     assert missing.status_code == 404
+    assert pairs.status_code == 200 and pairs.json() == []  # one vendor, nothing scored
+    assert bad_metric.status_code == 422 and no_run.status_code == 404
 
 
 async def test_list_runs(db, client):

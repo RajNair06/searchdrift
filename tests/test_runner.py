@@ -23,11 +23,13 @@ from searchdrift.models import GoldSet, LedgerEntry, Question, Run, Score, Trial
 from searchdrift.report import (
     ScoreComparison,
     compare_scores,
+    compare_vendors,
     comparison_text,
     failures,
     ranking_stability,
     repeat_stability,
     report_text,
+    vendor_comparison_text,
     vendor_summary,
 )
 from searchdrift.runner import (
@@ -797,3 +799,41 @@ async def test_report_and_comparison_text(db):
         "MISMATCH: 1 different, 2 only in live, 0 only in replay",
         "  q / exa / repeat 1",
     ]
+
+
+async def test_compare_vendors_pairs_only_shared_questions(db):
+    """Tavily: linux 1.0, python 0.0. Exa: linux 1.0, python FAILED.
+
+    Only linux is scored for both, so python is left out of the pair: Tavily's
+    0.0 there must not count against it, and both score 1.0.
+    """
+    live, _ = await _live_then_replay(db, 77725)
+
+    [pair] = await compare_vendors(db, live.id, "f1")
+
+    assert (pair.questions, pair.better_score, pair.worse_score) == (1, 1.0, 1.0)
+    assert (pair.difference, pair.low, pair.high) == (0.0, 0.0, 0.0)
+    assert pair.verdict == "no clear difference"
+    assert pair.confidence == pytest.approx(0.95)  # one pair: nothing to correct for
+
+
+async def test_compare_vendors_names_the_better_one(db):
+    live, _ = await _live_then_replay(db, 77726)
+    exa_linux = await _trial(db, live.id, "linux-creator", "exa")
+    await db.execute(update(Score).where(Score.trial_id == exa_linux.id).values(f1=0.0))
+
+    [pair] = await compare_vendors(db, live.id, "f1")
+
+    # Sorted pairs start with (exa, tavily); the better one is put first.
+    assert (pair.better, pair.worse, pair.difference) == ("tavily", "exa", 1.0)
+    assert (pair.low, pair.high, pair.verdict) == (1.0, 1.0, "tavily better")
+    text = vendor_comparison_text([pair], "f1", None)
+    assert "Paired comparison on F1, all questions (95.0% intervals" in text
+    assert "tavily     exa" in text and "tavily better" in text
+
+
+async def test_compare_vendors_rejects_unknown_metric(db):
+    live, _ = await _live_then_replay(db, 77727)
+    with pytest.raises(ValueError, match="unknown metric"):
+        await compare_vendors(db, live.id, "accuracy")
+    assert "Nothing to compare" in vendor_comparison_text([], "f1", None)

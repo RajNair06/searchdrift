@@ -30,6 +30,8 @@ import subprocess
 import uuid
 from collections import Counter
 from collections.abc import Mapping
+from importlib.metadata import version as package_version
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -106,28 +108,39 @@ class RunConfig(BaseModel):
         return self
 
 
-def get_code_version() -> str:
-    """The git SHA of the code that runs, plus "-dirty" for uncommitted changes.
+# The folder this package's code lives in. A test can point it elsewhere.
+PACKAGE_DIR = Path(__file__).resolve().parent
 
-    Adapters and the scorer are code: a different SHA means a different
+
+def get_code_version() -> str:
+    """Which SearchDrift code ran: a git SHA (+ "-dirty"), or the package version.
+
+    Adapters and the scorer are code: a different version means a different
     instrument (Run.md §5). "-dirty" stops a run from claiming a SHA whose
     code it didn't actually run.
 
-    A Docker image has no git repository: there, the SHA is stored in
-    CODE_VERSION when the image is built.
+    In order:
+      1. CODE_VERSION, set when a Docker image is built (no git inside).
+      2. git, asked about SearchDrift's OWN folder, not the current one: run
+         from a user's project, the current folder is THEIR repository.
+         Only if this package's files are tracked by that repository, so a
+         virtualenv inside a user's repository doesn't give their SHA either.
+      3. The installed package version ("searchdrift==0.1.0"), e.g. installed
+         from PyPI. Also when git is not installed. Never raises: a missing
+         git must not stop a run.
     """
     if version := os.environ.get("CODE_VERSION"):
         return version
-    sha = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    dirty = subprocess.run(
-        ["git", "status", "--porcelain", "--untracked-files=no"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    return f"{sha}-dirty" if dirty else sha
+    try:
+        git = lambda *args: subprocess.run(  # noqa: E731
+            ["git", "-C", str(PACKAGE_DIR), *args], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        git("ls-files", "--error-unmatch", "__init__.py")  # fails if not tracked here
+        sha = git("rev-parse", "HEAD")
+        dirty = git("status", "--porcelain", "--untracked-files=no")
+        return f"{sha}-dirty" if dirty else sha
+    except (OSError, subprocess.CalledProcessError):  # no git, not a repo, not tracked
+        return f"searchdrift=={package_version('searchdrift')}"
 
 
 # ---------------------------------------------------------------------------

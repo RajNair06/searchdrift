@@ -15,6 +15,7 @@ import json
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
+from enum import StrEnum
 from itertools import combinations
 from statistics import fmean
 
@@ -25,7 +26,13 @@ from sqlalchemy.orm import aliased
 from searchdrift.enums import TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial, Vendor
 from searchdrift.stability import rbo, url_overlap
-from searchdrift.stats import CONFIDENCE, RESAMPLES, bootstrap_cis
+from searchdrift.stats import (
+    CONFIDENCE,
+    PAIRED_RESAMPLES,
+    RESAMPLES,
+    bootstrap_cis,
+    paired_bootstrap_ci,
+)
 from searchdrift.vendors import get_adapter
 
 # The graded columns of a Score, compared by compare_scores().
@@ -53,6 +60,9 @@ CI_METRICS = {
     "mrr": lambda s: s.reciprocal_rank,
     "ndcg_at_5": lambda s: s.ndcg_at_5,
 }
+# The metric names as a fixed set of choices, for the CLI and the API.
+Metric = StrEnum("Metric", [(m, m) for m in CI_METRICS])
+
 CI_LABELS = ("P", "R", "F1", "hit@1", "hit@3", "hit@5", "MRR", "nDCG@5")  # column titles
 
 
@@ -150,37 +160,120 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
     ]
 
 
-async def vendor_cis(
-    db: AsyncSession, run_id: uuid.UUID
-) -> dict[tuple[str, str | None], dict[str, tuple[float, float] | None]]:
-    """{(vendor, scoring unit or None = all): {metric: 95% interval}}.
+# values[(vendor, unit or None = all)][metric][question key] = [one value per scored repeat]
+MetricValues = dict[tuple[str, str | None], dict[str, dict[str, list[float]]]]
 
-    Loads one row per scored trial (the bootstrap needs the values, not just
-    their mean) and groups them by question, the unit the bootstrap resamples.
+
+async def _metric_values(db: AsyncSession, run_id: uuid.UUID) -> MetricValues:
+    """Every scored trial's CI_METRICS values, grouped by question.
+
+    The bootstrap needs the values, not just their mean, and resamples whole
+    questions. Questions are in key order in every group: the bootstrap draws
+    question POSITIONS, so without a fixed order the same seed could pick other
+    questions and print another interval.
     """
     rows = await db.execute(
-        select(Trial.vendor_id, Question.scoring_unit, Trial.question_id, Score)
+        select(Trial.vendor_id, Question.scoring_unit, Question.key, Score)
         .join(Score, Score.trial_id == Trial.id)  # inner: only scored trials, like avg()
         .join(Question, Question.id == Trial.question_id)
         .where(Trial.run_id == run_id)
-        # Fixed order: the bootstrap draws question POSITIONS, so without it the
-        # same seed could pick other questions and print another interval.
         .order_by(Question.key, Trial.repeat_index)
     )
-    # values[(vendor, unit)][metric][question] = [one value per scored repeat]
     values = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
-    for vendor_id, unit, question_id, score in rows:
+    for vendor_id, unit, key, score in rows:
         for metric, read in CI_METRICS.items():
             value = read(score)
             if value is None:
                 continue
             for group in ((vendor_id, unit), (vendor_id, None)):  # its unit + the ALL row
-                values[group][metric][question_id].append(value)
+                values[group][metric][key].append(value)
+    return values
+
+
+async def vendor_cis(
+    db: AsyncSession, run_id: uuid.UUID
+) -> dict[tuple[str, str | None], dict[str, tuple[float, float] | None]]:
+    """{(vendor, scoring unit or None = all): {metric: 95% interval}}."""
     return {
         # Every metric is a key; one never measured (old grades) gets None.
         group: bootstrap_cis({m: list(metrics.get(m, {}).values()) for m in CI_METRICS})
-        for group, metrics in values.items()
+        for group, metrics in (await _metric_values(db, run_id)).items()
     }
+
+
+@dataclass(frozen=True)
+class VendorComparison:
+    """Is vendor A better than vendor B on the same questions? A = the higher score."""
+
+    better: str
+    worse: str
+    questions: int  # questions both vendors have a score for
+    better_score: float  # means over those shared questions only
+    worse_score: float
+    difference: float  # better_score - worse_score, so never negative
+    low: float  # interval for the difference
+    high: float
+    confidence: float  # of each interval, after the correction for several pairs
+    verdict: str  # "<better> better" if low > 0, else "no clear difference"
+
+
+async def compare_vendors(
+    db: AsyncSession, run_id: uuid.UUID, metric: str = "f1", scoring_unit: str | None = None
+) -> list[VendorComparison]:
+    """Every pair of vendors in a run, compared on one metric (paired bootstrap).
+
+    ONE metric, chosen before looking: 6 pairs x 8 metrics would be 48 tests,
+    and some would "win" by luck. The pairs of that metric are corrected
+    together (Bonferroni): with 6 pairs, each interval is 99.2% instead of 95%,
+    so the chance of ANY false win stays at most 5%.
+    """
+    if metric not in CI_METRICS:
+        raise ValueError(f"unknown metric {metric!r}; choose one of {', '.join(CI_METRICS)}")
+    values = await _metric_values(db, run_id)
+    by_vendor = {
+        vendor_id: metrics.get(metric, {})
+        for (vendor_id, unit), metrics in values.items()
+        if unit == scoring_unit
+    }
+    pairs = list(combinations(sorted(by_vendor), 2))
+    confidence = 1 - (1 - CONFIDENCE) / max(len(pairs), 1)
+    out = []
+    for a, b in pairs:
+        keys = sorted(by_vendor[a].keys() | by_vendor[b].keys())  # fixed order, as above
+        result = paired_bootstrap_ci(
+            [by_vendor[a].get(k, []) for k in keys],
+            [by_vendor[b].get(k, []) for k in keys],
+            confidence=confidence,
+        )
+        if result is None:
+            continue  # no question scored for both
+        difference, low, high = result
+        # Show the better vendor first, so the difference is positive. 0.0 - x, not
+        # -x: negating an end that is exactly 0 gives -0.0, printed as "-0.000".
+        if difference < 0:
+            a, b, difference, low, high = b, a, -difference, 0.0 - high, 0.0 - low
+        shared = sum(1 for k in keys if by_vendor[a].get(k) and by_vendor[b].get(k))
+        out.append(
+            VendorComparison(
+                better=a,
+                worse=b,
+                questions=shared,
+                better_score=_shared_mean(by_vendor[a], by_vendor[b]),
+                worse_score=_shared_mean(by_vendor[b], by_vendor[a]),
+                difference=difference,
+                low=low,
+                high=high,
+                confidence=confidence,
+                verdict=f"{a} better" if low > 0 else "no clear difference",
+            )
+        )
+    return sorted(out, key=lambda c: -c.difference)
+
+
+def _shared_mean(mine: dict[str, list[float]], other: dict[str, list[float]]) -> float:
+    """Mean over trials, counting only questions the other vendor also has."""
+    shared = [v for k, vs in mine.items() if other.get(k) for v in vs]
+    return sum(shared) / len(shared)
 
 
 @dataclass(frozen=True)
@@ -423,8 +516,8 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
         "",
         "Means are over scored trials; URL questions cap precision at 1/k (Score.md §10).",
         f"~tokens = characters / {CHARS_PER_TOKEN}. ~to answer: only trials that found one.",
-        "Overlapping intervals do not prove that two vendors are equal. "
-        "1.00-1.00 = all right, not certain.",
+        "1.00-1.00 = all right, not certain. Overlapping intervals settle nothing: "
+        f"searchdrift run compare-vendors {run_id} --metric <one>",
     ]
     if any(r.f1 is not None and r.mrr is None for r in summary):
         lines.append(
@@ -445,4 +538,28 @@ def comparison_text(result: ScoreComparison, a_name: str, b_name: str) -> str:
         lines += [
             f"  {key} / {vendor} / repeat {rep}" for key, vendor, rep in result.different[:20]
         ]
+    return "\n".join(lines)
+
+
+def vendor_comparison_text(rows: list[VendorComparison], metric: str, unit: str | None) -> str:
+    """The pairwise table, best difference first."""
+    if not rows:
+        return "Nothing to compare: the run needs 2+ vendors with scores for this metric."
+    label = CI_LABELS[list(CI_METRICS).index(metric)]
+    lines = [
+        f"Paired comparison on {label}, {unit or 'all'} questions "
+        f"({rows[0].confidence:.1%} intervals: 95% across {len(rows)} pairs, "
+        f"{PAIRED_RESAMPLES} resamples):",
+        f"{'better':<10} {'worse':<10} {'questions':>9} {'scores':>13} "
+        f"{'difference':>10} {'interval':>15}  verdict",
+    ]
+    for c in rows:
+        lines.append(
+            f"{c.better:<10} {c.worse:<10} {c.questions:>9} "
+            f"{c.better_score:>6.3f} {c.worse_score:>6.3f} {c.difference:>+10.3f} "
+            f"{c.low:>+7.3f}..{c.high:<+6.3f}  {c.verdict}"
+        )
+    lines.append(
+        '"no clear difference": these questions cannot tell them apart. Not proof they are equal.'
+    )
     return "\n".join(lines)
