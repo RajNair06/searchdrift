@@ -2,7 +2,7 @@
 
 > Status: **locked (2026-11-27)**. Built in week 2 (pure scorer in chunks 3–4,
 > table in chunk 5). **Changed 2026-12-21:** ranking, text-size and stability
-> metrics built (§4.5, §10); consumer profiles come with drift in week 5.
+> metrics built (§4.5, §10); confidence intervals (§4.6, 2026-12-27); consumer profiles come with drift in week 5.
 
 ## 1. What it is
 
@@ -196,6 +196,34 @@ re-grades the stored responses at no cost (§6).
 Precision and recall also explain *why* a metric moved: "Tavily's F1 dropped
 because recall fell" is a useful report.
 
+### 4.6 Confidence intervals (2026-12-27, v0.1)
+
+Every quality metric in the report (P, R, F1, hit@1/3/5, MRR, nDCG@5) gets
+a 95% confidence interval, per vendor and scoring unit (`stats.py`,
+`report.vendor_cis`). Computed when the report is read, never stored
+(derived-data rule).
+
+- **Method:** percentile bootstrap, 2,000 resamples, fixed seed 0, so the
+  same run always gives the same interval (replay must be exact).
+- **The resampled unit is the question,** not the trial. Repeats of one
+  question are not independent; resampling trials would make the interval
+  too narrow.
+- **Trial-weighted:** a resample's value is Σ values ÷ Σ trials over the
+  questions it took. So without resampling it equals the plain trial mean
+  the table shows, even when some repeats failed.
+- **Same rows as the mean:** scored trials only (failed trials have no score,
+  §4.4); a metric that is NULL (old grades) has no interval.
+- **What it covers:** "which questions happened to be in the set". It does not
+  cover gold-answer mistakes (§8) or a vendor's behaviour on other kinds of
+  questions.
+- **A perfect score gives a zero-width interval** (`1.00-1.00`): every
+  resample is all right too. That is a known limit of the percentile
+  bootstrap, not certainty. Rule of three: 0 misses in n questions still
+  allows a miss rate up to about 3/n (6% for 50).
+- **Overlap is not a test.** Two intervals that overlap can still hide a real
+  difference; the paired comparison (v0.1 chunk 2) is the test for "is A
+  better than B on these questions?".
+
 ## 5. Fields
 
 | Field | Type | Null? | Why it exists | Week |
@@ -264,11 +292,15 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 | Average precision (MAP) | Rejected 2026-11-28: unclear meaning for entity questions (built for "documents = gold items"); `ndcg_at_5` covers the same need. |
 | Graded nDCG (official page = 2, related page = 1) | Needs graded gold: new authoring work for every URL question. |
 | LLM judge score | Week 6 stretch. Its own entity (`JudgeVerdict`), never mixed into this table. |
+| Pooled recall | **v0.1 must-ship, judged by humans (user decision 2026-12-27; was week 6 with the LLM judge, 2026-12-22). The LLM judge is cut, so a person labels each page y/n (`HumanLabel`); pages that match the gold answer count as relevant without a label.** Pool = every distinct page (canonical URL) any vendor returned for a question in one run. Pooled recall = relevant pages a vendor found ÷ relevant pages in the pool. URL questions only (entity answers are fixed). A separate, one-time comparison (CLI + API, e.g. `searchdrift run pooled RUN_ID`), **never a drift metric**: it is relative, so one vendor improving lowers the others' scores, and adding a vendor changes everyone's. Judgments stored once per (question, canonical URL), so the number is reproducible and a page is never judged twice. Pages judged relevant can go into the next gold set version (fixes §8's gold gaps for drift too). It rewards more relevant pages, not better ones. |
 | Per-vendor text limits | Rejected: one cut for all vendors (§4.1). Only the request differs: each vendor is asked for its query-relevant snippet. |
 | `scorer_version` column | Not needed while every run is scored by its own code (§6). |
 
 ## 10. Change log
 
+- **2026-12-27 — confidence intervals (§4.6).** Bootstrap over questions for
+  every quality metric, computed in the report. New dependency: numpy.
+- **2026-12-27 — pooled recall moved into v0.1, human labels.** The user cut scope to ship an eval system first (`docs/plan.md`, note above Week 1). The LLM judge is cut, so relevance labels for the pool come from a person. See §9.
 - **2026-11-28 — all metrics stored, profiles instead of one headline.**
   Found in chunk 4: with 5 results and 1 gold URL, precision is at most 0.2,
   so URL-question F1 was only 0 or 0.33. After reviewing set-based (P, R, F1,

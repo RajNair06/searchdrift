@@ -673,11 +673,17 @@ async def test_vendor_summary_and_failures(db):
     assert (tavily.hit_at_1, tavily.hit_at_3, tavily.hit_at_5) == (0.5, 0.5, 0.5)
     assert (tavily.mrr, tavily.ndcg_at_5, tavily.success_rate) == (0.5, 0.5, 1.0)
     assert tavily.usd_per_hit == pytest.approx(0.02)  # 2 calls × $0.01 / 1 hit
+    # Two questions, F1 1.0 and 0.0: a resample can take either one twice.
+    assert tavily.ci95["f1"] == pytest.approx((0.0, 1.0))
+    assert set(tavily.ci95) == {
+        "precision", "recall", "f1", "hit_at_1", "hit_at_3", "hit_at_5", "mrr", "ndcg_at_5"
+    }  # fmt: skip
     exa = rows[("exa", None)]
     assert exa.success_rate == 0.5
     assert exa.usd_per_hit == pytest.approx(0.02)  # the failed call is paid for too
     assert (exa.trials, exa.succeeded, exa.failed) == (2, 1, 1)
     assert exa.f1 == pytest.approx(1.0)  # the failed trial has no score: not a 0
+    assert exa.ci95["f1"] == pytest.approx((1.0, 1.0))  # nor is it in the interval
     [failure] = await failures(db, live.id)
     assert (failure.vendor_id, failure.error_kind, failure.count) == ("exa", "http_error", 1)
 
@@ -716,7 +722,9 @@ async def test_old_grades_compare_on_the_metrics_they_have(db):
     )
 
     assert await compare_scores(db, live.id, replay.id) == ScoreComparison(3, [], 0, 0)
-    assert (await vendor_summary(db, live.id))[0].hit_at_1 is None
+    old = (await vendor_summary(db, live.id))[0]
+    assert old.hit_at_1 is None and old.ci95["hit_at_1"] is None
+    assert old.ci95["f1"] is not None  # P, R and F1 are still measured
     assert f"searchdrift run replay {live.id}" in await report_text(db, live.id)
     assert "run replay" not in await report_text(db, replay.id)
 
@@ -781,6 +789,8 @@ async def test_report_and_comparison_text(db):
     assert "tavily     ALL" in text and "FAILED exa: 1 × http_error" in text
     for column in ("hit@1", "MRR", "nDCG@5", "p95 ms", "~tokens", "$/hit"):
         assert column in text
+    assert "95% confidence intervals (bootstrap over questions, 2000 resamples)" in text
+    assert "0.00-1.00" in text  # tavily's F1 interval (see test_vendor_summary_and_failures)
     assert same == "3 scores identical"
     assert diff.splitlines() == [
         "1 scores identical",

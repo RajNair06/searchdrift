@@ -246,6 +246,8 @@ Not a general LLM-eval platform.
   - Rejected: a SQLite mode (no `FOR UPDATE` / `SKIP LOCKED`, so the queue
     and ledger would need weaker second copies).
 
+**Update (2026-12-27, user decision):** v0.1 ships form 2 only, the open-source CLI with a bring-your-own gold set, as a vendor-selection tool; drift comes in v0.2. Form 1 (public index), the Actions template and the published image are cut for v0.1. Full list: `docs/plan.md`, note above Week 1.
+
 **Open questions (after week 8):**
 - Stale gold answers in user gold sets (fresh questions are post-MVP, §4).
 

@@ -7,14 +7,14 @@ Three questions, answered from the database:
 
 1 and 2 are SQL over trials + scores. 3 reads the recorded responses, because
 the returned URLs are not stored in a column. Nothing here writes.
-Statistics (confidence intervals, drift tests) arrive in week 5; these are
-point estimates only.
+Quality metrics get a 95% bootstrap confidence interval over questions
+(stats.py); drift tests come in v0.2.
 """
 
 import json
 import uuid
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 from statistics import fmean
 
@@ -25,6 +25,7 @@ from sqlalchemy.orm import aliased
 from searchdrift.enums import TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial, Vendor
 from searchdrift.stability import rbo, url_overlap
+from searchdrift.stats import CONFIDENCE, RESAMPLES, bootstrap_cis
 from searchdrift.vendors import get_adapter
 
 # The graded columns of a Score, compared by compare_scores().
@@ -34,6 +35,25 @@ RANK_METRICS = ("reciprocal_rank", "ndcg_at_5", "context_chars", "chars_to_answe
 # Rough size of one LLM token in English text. Every LLM splits text its own
 # way, so we store characters (exact) and show tokens as an estimate only.
 CHARS_PER_TOKEN = 4
+
+# The quality metrics that get a confidence interval, and how each is read
+# from one Score row (None = not measured, e.g. graded before 2026-12-21).
+# Same definitions as vendor_summary()'s SQL, so the interval surrounds the
+# number in the table.
+CI_METRICS = {
+    "precision": lambda s: s.precision,
+    "recall": lambda s: s.recall,
+    "f1": lambda s: s.f1,
+    **{
+        f"hit_at_{k}": (
+            lambda s, k=k: None if s.reciprocal_rank is None else float(s.reciprocal_rank >= 1 / k)
+        )
+        for k in (1, 3, 5)
+    },
+    "mrr": lambda s: s.reciprocal_rank,
+    "ndcg_at_5": lambda s: s.ndcg_at_5,
+}
+CI_LABELS = ("P", "R", "F1", "hit@1", "hit@3", "hit@5", "MRR", "nDCG@5")  # column titles
 
 
 @dataclass(frozen=True)
@@ -65,6 +85,9 @@ class VendorSummary:
     # relevant result among its k, not a correct final answer. Failed
     # calls count as paid. Uses today's price, also for old and replayed runs.
     usd_per_hit: float | None
+    # {metric: (low, high)} for CI_METRICS, 95% bootstrap over questions;
+    # None for a metric that was not measured.
+    ci95: dict[str, tuple[float, float] | None] = field(default_factory=dict)
 
 
 async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSummary]:
@@ -120,7 +143,44 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
         # NULLS LAST puts each vendor's total row after its per-unit rows.
         .order_by(Trial.vendor_id, Question.scoring_unit.asc().nulls_last())
     )
-    return [VendorSummary(*row) for row in (await db.execute(query)).all()]
+    cis = await vendor_cis(db, run_id)
+    return [
+        replace(r, ci95=cis.get((r.vendor_id, r.scoring_unit), {}))
+        for r in (VendorSummary(*row) for row in (await db.execute(query)).all())
+    ]
+
+
+async def vendor_cis(
+    db: AsyncSession, run_id: uuid.UUID
+) -> dict[tuple[str, str | None], dict[str, tuple[float, float] | None]]:
+    """{(vendor, scoring unit or None = all): {metric: 95% interval}}.
+
+    Loads one row per scored trial (the bootstrap needs the values, not just
+    their mean) and groups them by question, the unit the bootstrap resamples.
+    """
+    rows = await db.execute(
+        select(Trial.vendor_id, Question.scoring_unit, Trial.question_id, Score)
+        .join(Score, Score.trial_id == Trial.id)  # inner: only scored trials, like avg()
+        .join(Question, Question.id == Trial.question_id)
+        .where(Trial.run_id == run_id)
+        # Fixed order: the bootstrap draws question POSITIONS, so without it the
+        # same seed could pick other questions and print another interval.
+        .order_by(Question.key, Trial.repeat_index)
+    )
+    # values[(vendor, unit)][metric][question] = [one value per scored repeat]
+    values = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+    for vendor_id, unit, question_id, score in rows:
+        for metric, read in CI_METRICS.items():
+            value = read(score)
+            if value is None:
+                continue
+            for group in ((vendor_id, unit), (vendor_id, None)):  # its unit + the ALL row
+                values[group][metric][question_id].append(value)
+    return {
+        # Every metric is a key; one never measured (old grades) gets None.
+        group: bootstrap_cis({m: list(metrics.get(m, {}).values()) for m in CI_METRICS})
+        for group, metrics in values.items()
+    }
 
 
 @dataclass(frozen=True)
@@ -292,6 +352,10 @@ def _num(x: float | None) -> str:
     return "-" if x is None else f"{x:.3f}"
 
 
+def _ci(interval: tuple[float, float] | None) -> str:
+    return "-" if interval is None else f"{interval[0]:.2f}-{interval[1]:.2f}"
+
+
 def _tokens(chars: float | None) -> str:
     return "-" if chars is None else f"{chars / CHARS_PER_TOKEN:.0f}"
 
@@ -325,6 +389,16 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
         )
     lines += [
         "",
+        f"{CONFIDENCE:.0%} confidence intervals (bootstrap over questions, {RESAMPLES} resamples):",
+        f"{'vendor':<10} {'unit':<9} " + " ".join(f"{name:>9}" for name in CI_LABELS),
+    ]
+    for r in summary:
+        lines.append(
+            f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} "
+            + " ".join(f"{_ci(r.ci95.get(m)):>9}" for m in CI_METRICS)
+        )
+    lines += [
+        "",
         f"{'vendor':<10} {'unit':<9} {'ok %':>6} {'p50 ms':>7} {'p95 ms':>7} "
         f"{'~tokens':>8} {'~to answer':>10} {'$/hit':>10}",
     ]
@@ -349,6 +423,8 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
         "",
         "Means are over scored trials; URL questions cap precision at 1/k (Score.md §10).",
         f"~tokens = characters / {CHARS_PER_TOKEN}. ~to answer: only trials that found one.",
+        "Overlapping intervals do not prove that two vendors are equal. "
+        "1.00-1.00 = all right, not certain.",
     ]
     if any(r.f1 is not None and r.mrr is None for r in summary):
         lines.append(
@@ -370,4 +446,3 @@ def comparison_text(result: ScoreComparison, a_name: str, b_name: str) -> str:
             f"  {key} / {vendor} / repeat {rep}" for key, vendor, rep in result.different[:20]
         ]
     return "\n".join(lines)
-    

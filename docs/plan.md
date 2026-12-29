@@ -63,6 +63,10 @@ SearchDrift hits all three.
 
 ## Week-by-week
 
+> *Note (2026-12-27, user decision): scope cut to ship **v0.1 as an eval system** (not yet a drift detector) as soon as possible. **Must ship:** (1) bootstrap confidence intervals in the report, (2) paired vendor comparison (CI on the difference, same questions), (3) fix `get_code_version` (records the installer's git SHA), (4) fresh-clone test of the bring-your-own-gold-set flow + annotated gold-set template, (5) release: LICENSE, tag `v0.1.0`, document the pooled-Postgres-URL limit, (6) one published live result with CIs + published cassettes + blog post, (7) pooled recall (URL questions, **human** relevance labels because the LLM judge is cut; `docs/entities/Score.md` §9). **Cut for v0.1 (can come later):** baselines, drift alarms, Holm/BH (weeks 5–6); LLM router and Tier 2 (week 4); LLM judge, groundedness; Grafana/OpenTelemetry, the weekly public index, the GitHub Actions template; Redis failover; a live benchmark dashboard (also cut 2026-12-27). The weekly sections below are kept as written, for after v0.1.*
+>
+> *Note (2026-12-27, user decision): product direction for v0.1 = **open-source CLI, bring your own gold set**: helps an AI team pick a search API for its own queries (CIs, cost per hit, budget guard, replayable cassettes). Drift (v0.2) is the reason to keep running it. Public index and hosted SaaS rejected for now. Final v0.1 list, in order: (1) bootstrap CIs in the report, (2) paired vendor comparison, (3) `get_code_version` fix, (4) pooled recall (human labels), (5) `searchdrift init` (writes `vendors.yaml`, `.env.example`, annotated gold-set template), (6) gold-set `SKILL.md`, (7) README quickstart (install → init → `docker compose up -d db` → estimate → benchmark) + "add a vendor" + bring-your-own Postgres (direct URL, not a pooler), (8) fresh-clone test, (9) release: LICENSE, PyPI package, tag `v0.1.0`, (10) published live result + cassettes + blog post. Not needed: a published SearchDrift image (CLI users only need the Postgres container).*
+
 ### Week 1 — Networking, Python concurrency, project skeleton
 
 - **Fundamentals to master:**
@@ -133,6 +137,7 @@ SearchDrift hits all three.
   - Inference serving: KV cache, continuous batching, PagedAttention/vLLM, quantization basics, speculative decoding, GPU memory math
 - **Reading:** the vLLM/PagedAttention paper, Hamel Husain's posts on evals and LLM judges, the OpenTelemetry Python docs.
 - **Build:** OTel traces per trial, Prometheus metrics and a Grafana dashboard, and a local Ollama/vLLM fallback benchmarked for throughput and latency. Stretch: the calibrated LLM judge and the prompt-injection test suite.
+  - *Note (2026-12-22): pooled recall is added to the judge stretch (user decision); details in `docs/entities/Score.md` §9.* *(2026-12-27: moved into v0.1 with human labels, see the note above Week 1.)*
 - **Deliverable:** a dashboard screenshot for the README, and a vendor comparison table covering quality with confidence intervals, latency, and cost per query.
 
 ### Week 7 — System design (HLD + LLD) + ship

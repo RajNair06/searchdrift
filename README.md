@@ -34,12 +34,16 @@ the same frozen question set can be compared with each other.
 
 ## Not built yet
 
-- **Drift detection**, the main goal: a frozen baseline, confidence
-  intervals, and a clear "this vendor changed" or "this is normal noise".
-  Today you can score vendors and compare two runs, but not tell a real
-  change from noise.
-- A GitHub Actions template for weekly runs.
-- A public drift index.
+Planned for v0.1:
+
+- **Confidence intervals** on every score, and a paired comparison that
+  says whether vendor A is measurably better than vendor B on your questions.
+- **Pooled recall**: credit for good pages that are missing from the gold
+  answers (URL questions, relevance labelled by a person).
+- `searchdrift init`, a gold-set template and a quickstart.
+
+Later (v0.2): **drift detection**, a frozen baseline and a clear "this vendor
+changed" or "this is normal noise".
 
 ## Requirements
 
@@ -170,6 +174,10 @@ exa        entities      50   50    0    0  …
 exa        urls          50   50    0    0  …
 exa        ALL          100  100    0    0  …
 
+95% confidence intervals (bootstrap over questions, 2000 resamples):
+vendor     unit              P         R        F1     hit@1 …
+exa        ALL       0.56-0.70 0.91-0.98 0.64-0.76 0.95-1.00 …
+
 vendor     unit        ok %  p50 ms  p95 ms  ~tokens ~to answer      $/hit
 exa        entities   …
 ```
@@ -193,8 +201,14 @@ exa        entities   …
   separately and left out of the averages. A failed trial has no score; it
   doesn't count as 0.
 
-The scores are averages from a single run, with no error bars. Run
-`--repeats` more than once to see how much a vendor varies.
+- **Confidence intervals** show how much a score depends on which questions
+  happened to be in your gold set. With 100 questions, Tavily's F1 of 0.60 came
+  out as 0.52-0.69: on another 100 questions of the same kind it could be
+  anywhere in there. Two vendors whose intervals overlap are not proven equal, and with
+  few questions the intervals are wide: that is the honest answer, not a bug.
+  `--repeats` adds the vendor's run-to-run noise on top. `1.00-1.00` means
+  every question was right, not certainty: with 50 questions the true rate
+  could still be about 94%.
 
 ### 4. Replay, re-grade and compare (free)
 
