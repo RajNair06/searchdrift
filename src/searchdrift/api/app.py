@@ -11,7 +11,6 @@ Docs:         http://localhost:8000/docs
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import asdict
 from decimal import Decimal
 from typing import Annotated
 
@@ -25,18 +24,18 @@ from searchdrift.config import get_settings
 from searchdrift.db import DB, make_engine, make_sessionmaker
 from searchdrift.enums import RunMode, RunStatus, ScoringUnit
 from searchdrift.pooled import PooledReport, build_pools, pooled_recall, save_label, unlabeled
-from searchdrift.report import (
-    Metric,
-    RankingStability,
-    VendorComparison,
-    compare_scores,
-    compare_vendors,
-    failures,
-    ranking_stability,
-    repeat_stability,
-    vendor_summary,
-)
+from searchdrift.report import Metric, VendorComparison, compare_vendors
 from searchdrift.runner import RunError
+from searchdrift.views import (
+    CompareOut,
+    EstimateOut,
+    ReportOut,
+    VendorOut,
+    compare_view,
+    estimate_view,
+    report_view,
+    vendor_views,
+)
 
 
 @asynccontextmanager
@@ -98,23 +97,9 @@ async def list_gold_sets(db: DB) -> list[pipeline.GoldSetInfo]:
     return await pipeline.list_gold_sets(db)
 
 
-class VendorOut(BaseModel):
-    id: str
-    enabled: bool
-    credits_per_call: int
-    usd_per_call: Decimal | None
-    budget_credits: int
-    budget_period: str
-    credits_used: int
-    credits_left: int
-    rate_limit_per_min: int
-
-
 @app.get("/vendors")
 async def list_vendors(db: DB) -> list[VendorOut]:
-    return [
-        VendorOut(**asdict(v), credits_left=v.credits_left) for v in await pipeline.list_vendors(db)
-    ]
+    return vendor_views(await pipeline.list_vendors(db))
 
 
 # ---------------------------------------------------------------------------
@@ -122,27 +107,12 @@ async def list_vendors(db: DB) -> list[VendorOut]:
 # ---------------------------------------------------------------------------
 
 
-class EstimateOut(BaseModel):
-    gold_set_version: int
-    questions: int
-    repeats: int
-    vendors: list[pipeline.VendorEstimate]
-    total_usd: Decimal | None
-    min_minutes: float
-    over_budget: list[str]
-
-
 @app.post("/runs/estimate")
 async def estimate_run(body: pipeline.RunRequest, db: DB) -> EstimateOut:
     """What a live run would spend. Spends nothing."""
     gold_set, config = await pipeline.plan_live_run(db, body)
     estimate = await pipeline.estimate_run(db, gold_set, config)
-    return EstimateOut(
-        **asdict(estimate),
-        total_usd=estimate.total_usd,
-        min_minutes=estimate.min_minutes,
-        over_budget=estimate.over_budget,
-    )
+    return estimate_view(estimate)
 
 
 class CreateRunBody(pipeline.RunRequest):
@@ -191,31 +161,11 @@ async def get_run(run_id: uuid.UUID, db: DB) -> pipeline.RunInfo:
     return await pipeline.get_run(db, run_id)
 
 
-class ReportOut(BaseModel):
-    run_id: uuid.UUID
-    vendors: list[dict]
-    failures: list[dict]
-    repeat_stability: list[RankingStability]  # empty if the run has one repeat
-
-
 @app.get("/runs/{run_id}/report")
 async def run_report(run_id: uuid.UUID, db: DB) -> ReportOut:
     """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures."""
     await pipeline.get_run(db, run_id)  # 404 instead of an empty report
-    return ReportOut(
-        run_id=run_id,
-        vendors=[asdict(r) for r in await vendor_summary(db, run_id)],
-        failures=[asdict(f) for f in await failures(db, run_id)],
-        repeat_stability=await repeat_stability(db, run_id),
-    )
-
-
-class CompareOut(BaseModel):
-    identical: int
-    different: list[tuple[str, str, int]]
-    only_in_a: int
-    only_in_b: int
-    ranking_stability: list[RankingStability]
+    return await report_view(db, run_id)
 
 
 class PoolPageOut(BaseModel):
@@ -292,7 +242,4 @@ async def compare_runs(run_a: uuid.UUID, run_b: uuid.UUID, db: DB) -> CompareOut
     """Pair the two runs' trials: scores compared exactly, and how alike the pages are."""
     await pipeline.get_run(db, run_a)
     await pipeline.get_run(db, run_b)
-    return CompareOut(
-        **asdict(await compare_scores(db, run_a, run_b)),
-        ranking_stability=await ranking_stability(db, run_a, run_b),
-    )
+    return await compare_view(db, run_a, run_b)

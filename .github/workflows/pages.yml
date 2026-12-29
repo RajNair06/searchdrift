@@ -5,7 +5,8 @@ name: Docs site
 on:
   push:
     branches: [main]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    # README and results feed site/llms-full.txt, which is built here.
+    paths: ["site/**", "README.md", "docs/results/**", ".github/scripts/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build llms-full.txt from the README and results
+        run: python3 .github/scripts/build_llms_full.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

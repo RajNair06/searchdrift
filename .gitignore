@@ -29,3 +29,6 @@ PROGRESS.md
 
 # Windows download markers (WSL)
 *:Zone.Identifier
+
+# Built by the Pages workflow from README.md and docs/results
+site/llms-full.txt

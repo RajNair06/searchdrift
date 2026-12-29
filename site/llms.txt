@@ -1,0 +1,31 @@
+# SearchDrift
+
+> SearchDrift is an open-source (MIT) Python CLI that benchmarks web search APIs such as Tavily, Exa, Serper and Firecrawl on your own frozen question set ("gold set"). It grades results with deterministic rules, not an LLM judge; reports every score with a 95% bootstrap confidence interval; runs paired comparisons that say whether one vendor is really better than another; records every response so re-grading is free and reproducible; and books API credits before spending them.
+
+Use it to choose a search API for an AI agent or RAG app on your own queries, or to check whether a vendor changed. It needs Python 3.12 and PostgreSQL (Docker Compose file included). It is installed from the GitHub repository (`uv tool install git+https://github.com/RajNair06/searchdrift`); it is not on PyPI.
+
+Key facts:
+- Commands: `searchdrift init` (starter files), `searchdrift db upgrade`, `searchdrift goldset check|load`, `searchdrift benchmark` (shows the cost, asks for "yes", runs, reports, replays), `searchdrift run report|compare-vendors|pooled`, `searchdrift label`.
+- Metrics: hit@1, hit@5, MRR, nDCG@5, precision, recall, F1, latency p50/p95, tokens per response, USD per hit; pooled recall with human labels.
+- Gold-set answers are either a name (matched in result text) or a page (matched by URL, exact or prefix).
+- Every command that reads results takes `--json` and prints the same JSON as the matching HTTP API endpoint (prices as exact decimal strings; errors on stderr, exit 1).
+- `searchdrift init` also writes a Claude Code skill that drafts a gold set from your real queries.
+
+## Docs
+
+- [Full docs as one Markdown file](https://rajnair06.github.io/searchdrift/llms-full.txt): README and published results.
+- [Website](https://rajnair06.github.io/searchdrift/): plain-language explanation, design decisions, glossary.
+- [README](https://github.com/RajNair06/searchdrift/blob/main/README.md): install, quickstart, configuration, adding a vendor, troubleshooting.
+- [Gold-set skill](https://github.com/RajNair06/searchdrift/blob/main/src/searchdrift/templates/goldset-skill.md): how to write a good gold set.
+
+## Results
+
+- [Benchmark, December 2026](https://rajnair06.github.io/searchdrift/results.html): Tavily vs Exa vs Serper vs Firecrawl on 100 questions. hit@1: Exa 0.98 (95% CI 0.95-1.00), Serper 0.81 (0.73-0.88), Firecrawl 0.79 (0.70-0.87), Tavily 0.61 (0.51-0.70). Serper vs Firecrawl: no clear difference.
+- [Results as JSON](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.json): all metrics, intervals, pairwise tests, setup and caveats.
+- [Scores as CSV](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv) and [pairwise tests as CSV](https://rajnair06.github.io/searchdrift/data/pairs-2026-12-v1.csv).
+
+## Optional
+
+- [Source code](https://github.com/RajNair06/searchdrift)
+- [Metric definitions](https://github.com/RajNair06/searchdrift/blob/main/docs/entities/Score.md)
+- [License (MIT)](https://github.com/RajNair06/searchdrift/blob/main/LICENSE)

@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavily vs Exa vs Serper vs Firecrawl: search API benchmark, December 2026 | SearchDrift</title>
+<meta name="description" content="Four search APIs on the same 100 questions, graded without an AI judge, with 95% intervals and paired tests: Exa 0.98 hit@1, Serper 0.81, Firecrawl 0.79, Tavily 0.61. Raw data as CSV and JSON.">
+<link rel="canonical" href="https://rajnair06.github.io/searchdrift/results.html">
+<meta name="theme-color" content="#0d1416">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="SearchDrift">
+<meta property="og:title" content="Tavily vs Exa vs Serper vs Firecrawl: search API benchmark (Dec 2026)">
+<meta property="og:description" content="The same 100 questions for four search APIs, graded without an AI judge, with 95% intervals and an honest verdict on every pair.">
+<meta property="og:url" content="https://rajnair06.github.io/searchdrift/results.html">
+<meta property="og:image" content="https://rajnair06.github.io/searchdrift/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SearchDrift: which search API should your AI trust?">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="alternate" type="application/json" href="data/results-2026-12-v1.json" title="Results as JSON">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Dataset",
+  "name": "SearchDrift results: Tavily, Exa, Serper and Firecrawl on gold set v1 (December 2026)",
+  "description": "Retrieval quality (hit@1, hit@5, MRR, recall, F1 with 95% bootstrap intervals), latency, response size, cost per hit and paired comparisons for four web search APIs on a frozen, hand-checked set of 100 questions, graded by deterministic rules with no LLM judge.",
+  "url": "https://rajnair06.github.io/searchdrift/results.html",
+  "sameAs": "https://github.com/RajNair06/searchdrift/blob/main/docs/results/2026-12-v1.md",
+  "keywords": ["search API benchmark", "Tavily", "Exa", "Serper", "Firecrawl", "RAG", "retrieval evaluation", "hit@1", "bootstrap confidence interval"],
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "temporalCoverage": "2026-12-01",
+  "datePublished": "2026-12-29",
+  "creator": {"@type": "Person", "name": "Raj Nair", "url": "https://github.com/RajNair06"},
+  "isBasedOn": "https://github.com/RajNair06/searchdrift",
+  "variableMeasured": ["hit@1", "hit@5", "MRR", "recall", "F1", "latency p50", "latency p95", "tokens per response", "USD per hit"],
+  "distribution": [
+    {"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.json"},
+    {"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv"},
+    {"@type": "DataDownload", "encodingFormat": "text/csv", "contentUrl": "https://rajnair06.github.io/searchdrift/data/pairs-2026-12-v1.csv"}
+  ]
+}
+</script>
+<style>
+/* results page only */
+.num td:not(:first-child), .num th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.num td:first-child { width: auto; }
+.num td b { color: var(--ink); }
+.num td small { color: var(--soft); font-size: 13px; }
+.dl { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 0; }
+.tbl td.verdict-yes { color: var(--teal); font-weight: 700; }
+.tbl td.verdict-no { color: #e9b36a; font-weight: 700; }
+.sec-body ul { color: #c9d0d3; padding-left: 20px; }
+.sec-body li { margin: 8px 0; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="./" aria-label="SearchDrift home"><img src="assets/logo.png" alt=""><span>Search<b>Drift</b></span></a>
+    <nav class="nav" aria-label="Sections">
+      <a href="./#how">How it works</a>
+      <a href="./#start">Get started</a>
+      <a href="./#glossary">Glossary</a>
+    </nav>
+    <a class="gh" href="https://github.com/RajNair06/searchdrift">GitHub</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="sec">
+  <div class="sec-in">
+    <div class="sec-head"><span class="n">R1</span><span class="label">Results · Dec 2026</span></div>
+    <div class="sec-body">
+      <h1 class="sec-h1" style="margin:0 0 24px;font-size:clamp(32px,4.6vw,58px);line-height:1.02;letter-spacing:-.035em;font-weight:800;max-width:22ch">Tavily vs Exa vs Serper vs Firecrawl, on the same 100 questions.</h1>
+      <p>Four search APIs, each asked the same 100 questions once, graded with <strong>no AI judge</strong> against answers written and checked by hand. Every score comes with a 95% interval, and every pair of vendors gets a paired test.</p>
+      <p><strong>In short:</strong> Exa put the right result first on 98 of 100 questions. Serper (0.81) and Firecrawl (0.79) are close: the test can't tell them apart. Tavily scored 0.61, almost all of its misses on questions whose answer is a specific page. Serper was by far the cheapest per correct answer.</p>
+      <div class="dl">
+        <a class="btn solid" href="data/results-2026-12-v1.json">Download JSON</a>
+        <a class="btn" href="data/results-2026-12-v1.csv">Scores CSV</a>
+        <a class="btn" href="data/pairs-2026-12-v1.csv">Pairs CSV</a>
+      </div>
+
+      <h2 style="margin-top:56px;font-size:clamp(24px,3vw,34px)">Setup</h2>
+      <div class="scroll"><table class="tbl stack">
+        <tbody>
+          <tr><td>Gold set</td><td data-h="">Version 1: 100 questions. 50 have a name as the answer ("Who created Linux?"), 50 a page ("Where are the official asyncio docs?"). Frozen. <a href="https://github.com/RajNair06/searchdrift/blob/main/goldsets/v1.yaml">goldsets/v1.yaml</a></td></tr>
+          <tr><td>Live run</td><td data-h=""><code>7142f320</code>, 2026-12-01: 4 vendors × 100 questions × 1 repeat, top 5 results.</td></tr>
+          <tr><td>Graded by</td><td data-h="">Replay <code>6d34bc3a</code> (2026-12-21) of the recorded responses. The live run had 14 Serper trials fail on a bug in our parser (results with no snippet); the fixed parser re-graded all 400 from the recordings, with no new calls.</td></tr>
+          <tr><td>Reproduce</td><td data-h=""><code>searchdrift run report 6d34bc3a-67c2-482e-a71b-4fffeb65e7fb</code></td></tr>
+        </tbody>
+      </table></div>
+
+      <h2 style="margin-top:56px;font-size:clamp(24px,3vw,34px)">Quality</h2>
+      <p>Means over 100 questions. Small numbers: 95% bootstrap interval over questions.</p>
+      <div class="scroll"><table class="tbl num">
+        <thead><tr><th>Vendor</th><th>hit@1</th><th>hit@5</th><th>MRR</th><th>Recall</th><th>F1</th></tr></thead>
+        <tbody>
+          <tr><td>Exa</td><td><b>0.98</b><br><small>0.95–1.00</small></td><td><b>0.99</b><br><small>0.97–1.00</small></td><td><b>0.98</b><br><small>0.95–1.00</small></td><td><b>0.95</b><br><small>0.91–0.98</small></td><td><b>0.70</b><br><small>0.64–0.76</small></td></tr>
+          <tr><td>Serper</td><td>0.81<br><small>0.73–0.88</small></td><td>0.88<br><small>0.82–0.94</small></td><td>0.84<br><small>0.77–0.90</small></td><td>0.84<br><small>0.77–0.91</small></td><td>0.61<br><small>0.54–0.68</small></td></tr>
+          <tr><td>Firecrawl</td><td>0.79<br><small>0.70–0.87</small></td><td>0.85<br><small>0.78–0.91</small></td><td>0.82<br><small>0.74–0.88</small></td><td>0.81<br><small>0.73–0.88</small></td><td>0.60<br><small>0.53–0.68</small></td></tr>
+          <tr><td>Tavily</td><td>0.61<br><small>0.51–0.70</small></td><td>0.78<br><small>0.70–0.86</small></td><td>0.67<br><small>0.59–0.75</small></td><td>0.75<br><small>0.66–0.83</small></td><td>0.60<br><small>0.52–0.69</small></td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>The two kinds of question tell different stories</h3>
+      <div class="scroll"><table class="tbl num">
+        <thead><tr><th>hit@1</th><th>Name answers</th><th>Page answers</th></tr></thead>
+        <tbody>
+          <tr><td>Exa</td><td>1.00</td><td>0.96</td></tr>
+          <tr><td>Tavily</td><td>0.98</td><td><b>0.24</b></td></tr>
+          <tr><td>Firecrawl</td><td>0.90</td><td>0.68</td></tr>
+          <tr><td>Serper</td><td>0.88</td><td>0.74</td></tr>
+        </tbody>
+      </table></div>
+      <p>On name questions all four are good, and Tavily has the cleanest results (precision 0.99). On page questions Tavily puts the right page first only 24% of the time, and on 22 of 50 it returns no gold page at all. Some of those misses are pages <em>about</em> the topic: blog posts instead of the FastAPI tutorial, tourist guides instead of the British Museum's own page for the Rosetta Stone. Others are arguably right pages the answer key doesn't list, such as the httpx timeout docs as their source on GitHub. Pooled recall measures that second kind once the pages are labelled.</p>
+
+      <h2 style="margin-top:56px;font-size:clamp(24px,3vw,34px)">Which is better? Paired comparison on hit@1</h2>
+      <p>Both vendors are scored on the same questions, so a question that is hard for everyone cancels out. Intervals are 99.2%, so the 95% guarantee holds across all 6 pairs at once.</p>
+      <div class="scroll"><table class="tbl num">
+        <thead><tr><th>Better</th><th>Worse</th><th>Difference</th><th>Interval</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>Exa</td><td>Tavily</td><td>+0.37</td><td>+0.25 to +0.50</td><td class="verdict-yes">Exa better</td></tr>
+          <tr><td>Serper</td><td>Tavily</td><td>+0.20</td><td>+0.05 to +0.35</td><td class="verdict-yes">Serper better</td></tr>
+          <tr><td>Exa</td><td>Firecrawl</td><td>+0.19</td><td>+0.09 to +0.30</td><td class="verdict-yes">Exa better</td></tr>
+          <tr><td>Firecrawl</td><td>Tavily</td><td>+0.18</td><td>+0.04 to +0.33</td><td class="verdict-yes">Firecrawl better</td></tr>
+          <tr><td>Exa</td><td>Serper</td><td>+0.17</td><td>+0.07 to +0.28</td><td class="verdict-yes">Exa better</td></tr>
+          <tr><td>Serper</td><td>Firecrawl</td><td>+0.02</td><td>−0.03 to +0.07</td><td class="verdict-no">No clear difference</td></tr>
+        </tbody>
+      </table></div>
+      <p>hit@1 suits an agent that reads the top result. It was not chosen before these numbers were first seen, so read this table as a worked example of the method, not as a pre-registered test.</p>
+
+      <h2 style="margin-top:56px;font-size:clamp(24px,3vw,34px)">Speed, size and cost</h2>
+      <div class="scroll"><table class="tbl num">
+        <thead><tr><th>Vendor</th><th>Latency p50</th><th>Latency p95</th><th>~Tokens per response</th><th>$ per hit</th></tr></thead>
+        <tbody>
+          <tr><td>Exa</td><td>1.65 s</td><td>3.44 s</td><td>925</td><td>$0.0071</td></tr>
+          <tr><td>Serper</td><td>1.91 s</td><td>4.02 s</td><td><b>231</b></td><td><b>$0.0011</b></td></tr>
+          <tr><td>Tavily</td><td>1.82 s</td><td>3.93 s</td><td>1,277</td><td>$0.0103</td></tr>
+          <tr><td>Firecrawl</td><td>2.82 s</td><td>4.87 s</td><td>1,786</td><td>$0.0126</td></tr>
+        </tbody>
+      </table></div>
+      <p>A hit is a call with at least one right result in the top 5. Prices are list prices at the time of the run. Serper returns short Google snippets: the cheapest and smallest context by far, at lower quality than Exa.</p>
+
+      <h2 style="margin-top:56px;font-size:clamp(24px,3vw,34px)">What these numbers can't tell you</h2>
+      <ul>
+        <li><strong>One gold set, one person.</strong> Page answers list the page their author found. A vendor that returns another good page gets no credit. Tavily's page-question score is the one most likely to move once pooled recall is in.</li>
+        <li><strong>One repeat, one day.</strong> Search results change from day to day; this run doesn't measure that noise.</li>
+        <li><strong>Default settings.</strong> Each vendor ran with the request in its adapter. Other modes and parameters will score differently.</li>
+        <li><strong>Our questions, not yours.</strong> These are general technical questions. The ranking on your users' queries may differ: that is what SearchDrift is for. <a href="./#start">Run it on your own questions →</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <a class="brand" href="./"><img src="assets/logo.png" alt=""><span>Search<b>Drift</b></span></a>
+    <nav aria-label="Footer">
+      <a href="https://github.com/RajNair06/searchdrift">GitHub</a>
+      <a href="https://github.com/RajNair06/searchdrift#readme">README</a>
+      <a href="results.html">Results</a>
+      <a href="llms.txt">llms.txt</a>
+      <a href="https://github.com/RajNair06/searchdrift/blob/main/LICENSE">MIT license</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

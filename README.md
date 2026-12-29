@@ -72,7 +72,10 @@ searchdrift ...`), which also has our own 100-question gold set.
 
 Tavily, Exa, Serper and Firecrawl on our 100-question gold set, with
 intervals, a paired comparison, latency and cost per hit:
-[docs/results/2026-12-v1.md](docs/results/2026-12-v1.md).
+[docs/results/2026-12-v1.md](docs/results/2026-12-v1.md), also
+[on the website](https://rajnair06.github.io/searchdrift/results.html) with the
+raw data as [JSON](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.json)
+and [CSV](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv).
 
 ## How it works
 
@@ -327,6 +330,28 @@ uv run searchdrift run show RUN_ID             # status, config, trial counts
 A replay uses no network and no credits. It exits with code 1 if any score
 differs from the source run. That's expected after you change a parser or the
 scorer, and a sign of a bug otherwise.
+
+## Use the results in scripts and agents: `--json`
+
+Every command that reads results can print JSON instead of a table:
+`goldset list`, `goldset check`, `vendors list`, `run estimate`, `run list`,
+`run show`, `run report`, `run pooled`, `run compare-vendors` and
+`run compare`.
+
+```bash
+uv run searchdrift run report RUN_ID --json > report.json
+uv run searchdrift run compare-vendors RUN_ID --metric hit_at_1 --json | jq '.[] | {better, worse, verdict}'
+```
+
+- **The same shape as the HTTP API.** `run report RUN_ID --json` prints
+  exactly what `GET /runs/{id}/report` returns. Both use the same definitions
+  (`views.py`), so a script can switch between the CLI and the API without
+  changing its parser.
+- **Prices are strings** (`"0.020000"`), so they stay exact. Parse them as
+  decimals, not floats.
+- **Errors go to stderr only**, with exit code 1. stdout is either one
+  complete JSON document or empty.
+- `run compare --json` keeps its exit code: 1 if any score differs.
 
 ## Stop a vendor immediately
 

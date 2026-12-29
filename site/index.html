@@ -6,15 +6,55 @@
 <title>SearchDrift: give every search API the same exam</title>
 <meta name="description" content="SearchDrift benchmarks search APIs such as Tavily, Exa, Serper and Firecrawl on your own questions, grades them without an AI judge, and tells you which differences are real.">
 <meta name="theme-color" content="#0d1416">
-<meta property="og:title" content="SearchDrift">
-<meta property="og:description" content="Give every search API the same exam. Find out which one your AI should trust, and how sure you can be.">
+<link rel="canonical" href="https://rajnair06.github.io/searchdrift/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="SearchDrift">
+<meta property="og:title" content="SearchDrift: which search API should your AI trust?">
+<meta property="og:description" content="Give every search API the same exam. Find out which one your AI should trust, and how sure you can be.">
+<meta property="og:url" content="https://rajnair06.github.io/searchdrift/">
+<meta property="og:image" content="https://rajnair06.github.io/searchdrift/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SearchDrift: which search API should your AI trust?">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
 <link rel="icon" href="assets/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://rajnair06.github.io/searchdrift/#website",
+      "name": "SearchDrift",
+      "url": "https://rajnair06.github.io/searchdrift/"
+    },
+    {
+      "@type": ["SoftwareApplication", "SoftwareSourceCode"],
+      "@id": "https://rajnair06.github.io/searchdrift/#software",
+      "name": "SearchDrift",
+      "description": "Open-source command-line tool that benchmarks web search APIs (Tavily, Exa, Serper, Firecrawl, or your own) on your own frozen question set. It grades results with deterministic rules instead of an LLM judge, reports 95% bootstrap confidence intervals and paired comparisons, records every response for free re-grading, and books API credits before spending them.",
+      "url": "https://rajnair06.github.io/searchdrift/",
+      "applicationCategory": "DeveloperApplication",
+      "applicationSubCategory": "Search API benchmarking and retrieval evaluation",
+      "operatingSystem": "Any system with Python 3.12 and PostgreSQL",
+      "programmingLanguage": "Python",
+      "runtimePlatform": "Python 3.12",
+      "codeRepository": "https://github.com/RajNair06/searchdrift",
+      "license": "https://opensource.org/licenses/MIT",
+      "isAccessibleForFree": true,
+      "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+      "keywords": ["search API benchmark", "RAG evaluation", "retrieval evaluation", "Tavily", "Exa", "Serper", "Firecrawl", "gold set", "bootstrap confidence interval", "AI agents"],
+      "author": {"@type": "Person", "name": "Raj Nair", "url": "https://github.com/RajNair06"}
+    }
+  ]
+}
+</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -153,7 +193,7 @@ serper    firecrawl  +0.02  <span class="w">can't tell</span></code></pre>
         <li>Paired comparison: bootstrap of the per-question difference, 10,000 resamples, one metric chosen in advance, Bonferroni across pairs (6 pairs for 4 vendors → 99.2% intervals), so the chance of any false "better" stays at most 5%. Testing every metric and keeping the winner finds luck.</li>
         <li>Pooled recall per trial = relevant pages it returned ÷ relevant pages in the pool. Questions with an unjudged page are left out (unknown denominator), as are questions nobody answered (0 ÷ 0). It is relative: one vendor's new good page lowers the others, so it compares vendors within a run, never over time.</li>
       </ul></div></details>
-      <p style="margin-top:22px"><a href="https://github.com/RajNair06/searchdrift/blob/main/docs/results/2026-12-v1.md">Full results: quality, speed, cost per hit and caveats →</a></p>
+      <p style="margin-top:22px"><a href="results.html">Full results: quality, speed, cost per hit, caveats and the raw data →</a></p>
     </div>
   </div>
 </section>
@@ -290,7 +330,8 @@ searchdrift goldset load goldset.yaml --freeze</code></pre></li>
     <nav aria-label="Footer">
       <a href="https://github.com/RajNair06/searchdrift">GitHub</a>
       <a href="https://github.com/RajNair06/searchdrift#readme">README</a>
-      <a href="https://github.com/RajNair06/searchdrift/blob/main/docs/results/2026-12-v1.md">Results</a>
+      <a href="results.html">Results</a>
+      <a href="llms.txt">llms.txt</a>
       <a href="https://github.com/RajNair06/searchdrift/blob/main/LICENSE">MIT license</a>
     </nav>
   </div>

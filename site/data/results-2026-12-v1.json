@@ -1,0 +1,343 @@
+{
+  "name": "SearchDrift results: four search APIs on gold set v1",
+  "published": "2026-12-29",
+  "license": "MIT",
+  "source": "https://github.com/RajNair06/searchdrift/blob/main/docs/results/2026-12-v1.md",
+  "setup": {
+    "gold_set": {
+      "version": 1,
+      "questions": 100,
+      "entity_questions": 50,
+      "url_questions": 50,
+      "frozen": true,
+      "file": "https://github.com/RajNair06/searchdrift/blob/main/goldsets/v1.yaml"
+    },
+    "live_run": {
+      "id": "7142f320",
+      "date": "2026-12-01",
+      "vendors": 4,
+      "repeats": 1,
+      "k": 5
+    },
+    "graded_by_replay": {
+      "id": "6d34bc3a-67c2-482e-a71b-4fffeb65e7fb",
+      "date": "2026-12-21"
+    },
+    "grading": "deterministic rules, no LLM judge",
+    "intervals": "95% percentile bootstrap over questions, 2000 resamples",
+    "pairwise": "paired bootstrap of per-question difference on hit_at_1, 10000 resamples, Bonferroni over 6 pairs (99.2% intervals)",
+    "rounding": "2 decimals, as published"
+  },
+  "quality": [
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.98,
+      "ci_low": 0.95,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.99,
+      "ci_low": 0.97,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.98,
+      "ci_low": 0.95,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.95,
+      "ci_low": 0.91,
+      "ci_high": 0.98
+    },
+    {
+      "vendor": "exa",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.7,
+      "ci_low": 0.64,
+      "ci_high": 0.76
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.81,
+      "ci_low": 0.73,
+      "ci_high": 0.88
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.88,
+      "ci_low": 0.82,
+      "ci_high": 0.94
+    },
+    {
+      "vendor": "serper",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.84,
+      "ci_low": 0.77,
+      "ci_high": 0.9
+    },
+    {
+      "vendor": "serper",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.84,
+      "ci_low": 0.77,
+      "ci_high": 0.91
+    },
+    {
+      "vendor": "serper",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.61,
+      "ci_low": 0.54,
+      "ci_high": 0.68
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.79,
+      "ci_low": 0.7,
+      "ci_high": 0.87
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.85,
+      "ci_low": 0.78,
+      "ci_high": 0.91
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.82,
+      "ci_low": 0.74,
+      "ci_high": 0.88
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.81,
+      "ci_low": 0.73,
+      "ci_high": 0.88
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.6,
+      "ci_low": 0.53,
+      "ci_high": 0.68
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.61,
+      "ci_low": 0.51,
+      "ci_high": 0.7
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.78,
+      "ci_low": 0.7,
+      "ci_high": 0.86
+    },
+    {
+      "vendor": "tavily",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.67,
+      "ci_low": 0.59,
+      "ci_high": 0.75
+    },
+    {
+      "vendor": "tavily",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.75,
+      "ci_low": 0.66,
+      "ci_high": 0.83
+    },
+    {
+      "vendor": "tavily",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.6,
+      "ci_low": 0.52,
+      "ci_high": 0.69
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "entity_questions",
+      "value": 1.0,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "url_questions",
+      "value": 0.96,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "entity_questions",
+      "value": 0.98,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "url_questions",
+      "value": 0.24,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "entity_questions",
+      "value": 0.9,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "url_questions",
+      "value": 0.68,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "entity_questions",
+      "value": 0.88,
+      "ci_low": null,
+      "ci_high": null
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "url_questions",
+      "value": 0.74,
+      "ci_low": null,
+      "ci_high": null
+    }
+  ],
+  "operations": [
+    {
+      "vendor": "exa",
+      "latency_p50_s": 1.65,
+      "latency_p95_s": 3.44,
+      "approx_tokens_per_response": 925,
+      "usd_per_hit": 0.0071
+    },
+    {
+      "vendor": "serper",
+      "latency_p50_s": 1.91,
+      "latency_p95_s": 4.02,
+      "approx_tokens_per_response": 231,
+      "usd_per_hit": 0.0011
+    },
+    {
+      "vendor": "tavily",
+      "latency_p50_s": 1.82,
+      "latency_p95_s": 3.93,
+      "approx_tokens_per_response": 1277,
+      "usd_per_hit": 0.0103
+    },
+    {
+      "vendor": "firecrawl",
+      "latency_p50_s": 2.82,
+      "latency_p95_s": 4.87,
+      "approx_tokens_per_response": 1786,
+      "usd_per_hit": 0.0126
+    }
+  ],
+  "pairwise_hit_at_1": [
+    {
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.37,
+      "ci_low": 0.25,
+      "ci_high": 0.5,
+      "verdict": "better"
+    },
+    {
+      "better": "serper",
+      "worse": "tavily",
+      "difference": 0.2,
+      "ci_low": 0.05,
+      "ci_high": 0.35,
+      "verdict": "better"
+    },
+    {
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.19,
+      "ci_low": 0.09,
+      "ci_high": 0.3,
+      "verdict": "better"
+    },
+    {
+      "better": "firecrawl",
+      "worse": "tavily",
+      "difference": 0.18,
+      "ci_low": 0.04,
+      "ci_high": 0.33,
+      "verdict": "better"
+    },
+    {
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.17,
+      "ci_low": 0.07,
+      "ci_high": 0.28,
+      "verdict": "better"
+    },
+    {
+      "better": "serper",
+      "worse": "firecrawl",
+      "difference": 0.02,
+      "ci_low": -0.03,
+      "ci_high": 0.07,
+      "verdict": "no_clear_difference"
+    }
+  ],
+  "caveats": [
+    "One gold set written by one person: other good pages get no credit on URL questions.",
+    "One repeat on one day: day-to-day noise is not measured.",
+    "Default vendor settings from each adapter.",
+    "hit_at_1 was not chosen before the numbers were first seen."
+  ]
+}

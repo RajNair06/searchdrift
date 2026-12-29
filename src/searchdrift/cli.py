@@ -46,6 +46,7 @@ from searchdrift.report import (
 from searchdrift.runner import RunError, new_worker_id, trial_counts
 from searchdrift.starter import write_starter_files
 from searchdrift.vendors import adapter_ids
+from searchdrift.views import compare_view, dump_json, estimate_view, report_view, vendor_views
 
 app = typer.Typer(no_args_is_help=True, help="Benchmark search APIs against a frozen gold set.")
 goldset_app = typer.Typer(no_args_is_help=True, help="Load, freeze and list gold sets.")
@@ -123,6 +124,10 @@ VendorsOpt = Annotated[
 ]
 KOpt = Annotated[int, typer.Option(help="Results per query (1-10)")]
 RepeatsOpt = Annotated[int, typer.Option(help="Repeats per question and vendor")]
+JsonOpt = Annotated[
+    bool,
+    typer.Option("--json", help="Print JSON instead of a table: the same shape as the HTTP API"),
+]
 VendorsFileOpt = Annotated[
     str | None, typer.Option("--file", help="Vendors file (default: VENDORS_FILE or vendors.yaml)")
 ]
@@ -186,7 +191,7 @@ async def goldset_load(
 
 
 @goldset_app.command("check")
-def goldset_check(path: str) -> None:
+def goldset_check(path: str, as_json: JsonOpt = False) -> None:
     """Validate a gold-set YAML file. No database needed: safe to run in a loop."""
     try:
         gold = load_gold_file(path)
@@ -194,20 +199,36 @@ def goldset_check(path: str) -> None:
         typer.secho(f"Error: {exc}", fg="red", err=True)
         raise typer.Exit(1) from None
     units = Counter(q.scoring_unit.value for q in gold.questions)
+    waiting = gold.unverified_keys()
+    if as_json:
+        summary = {
+            "path": path,
+            "valid": True,
+            "version": gold.version,
+            "questions": len(gold.questions),
+            "entity_questions": units["entities"],
+            "url_questions": units["urls"],
+            "unverified": waiting,  # freezing refuses the file until this is empty
+        }
+        typer.echo(dump_json(summary))
+        return
     typer.echo(
         f"{path}: valid. v{gold.version}, {len(gold.questions)} questions "
         f"({units['entities']} entities, {units['urls']} urls)."
     )
-    if waiting := gold.unverified_keys():
+    if waiting:
         typer.echo(f"{len(waiting)} still UNVERIFIED (freezing refuses them): {', '.join(waiting)}")
 
 
 @goldset_app.command("list")
 @command
-async def goldset_list() -> None:
+async def goldset_list(as_json: JsonOpt = False) -> None:
     """List gold sets with their status and question count."""
     async with _db() as db:
         rows = await pipeline.list_gold_sets(db)
+    if as_json:
+        typer.echo(dump_json(rows))
+        return
     typer.echo(f"{'version':>7} {'status':<7} {'questions':>9}  description")
     for g in rows:
         typer.echo(f"{g.version:>7} {g.status:<7} {g.questions:>9}  {g.description.strip()[:60]}")
@@ -234,10 +255,13 @@ async def vendors_sync(file: VendorsFileOpt = None) -> None:
 
 @vendors_app.command("list")
 @command
-async def vendors_list() -> None:
+async def vendors_list(as_json: JsonOpt = False) -> None:
     """Every vendor: cost, budget, credits used and left, rate limit."""
     async with _db() as db:
         rows = await pipeline.list_vendors(db)
+    if as_json:
+        typer.echo(dump_json(vendor_views(rows)))
+        return
     typer.echo(
         f"{'vendor':<10} {'on':<3} {'cr/call':>7} {'$/call':>9} {'budget':>7} "
         f"{'period':<8} {'used':>6} {'left':>6} {'rate/min':>8}"
@@ -303,6 +327,7 @@ async def run_estimate(
     vendors: VendorsOpt = None,
     k: KOpt = 5,
     repeats: RepeatsOpt = 1,
+    as_json: JsonOpt = False,
 ) -> None:
     """What a live run would spend. Spends nothing."""
     request = pipeline.RunRequest(
@@ -310,7 +335,11 @@ async def run_estimate(
     )
     async with _db() as db:
         gold_set, config = await pipeline.plan_live_run(db, request)
-        _print_estimate(await pipeline.estimate_run(db, gold_set, config))
+        estimate = await pipeline.estimate_run(db, gold_set, config)
+    if as_json:
+        typer.echo(dump_json(estimate_view(estimate)))
+    else:
+        _print_estimate(estimate)
 
 
 @run_app.command("execute")
@@ -327,10 +356,14 @@ async def run_list(
     limit: Annotated[int, typer.Option("--limit", "-n", min=1, help="How many runs")] = 20,
     mode: Annotated[RunMode | None, typer.Option(help="Only live or only replay runs")] = None,
     status: Annotated[RunStatus | None, typer.Option(help="Only runs with this status")] = None,
+    as_json: JsonOpt = False,
 ) -> None:
     """Past runs, newest first: find the RUN_ID the other commands need."""
     async with _db() as db:
         rows = await pipeline.list_runs(db, limit, mode, status)
+    if as_json:
+        typer.echo(dump_json(rows))  # [] when there are none: valid JSON, not a message
+        return
     if not rows:
         typer.echo("No runs found.")
         return
@@ -353,10 +386,13 @@ async def run_list(
 
 @run_app.command("show")
 @command
-async def run_show(run_id: uuid.UUID) -> None:
+async def run_show(run_id: uuid.UUID, as_json: JsonOpt = False) -> None:
     """A run's status, config and trial counts."""
     async with _db() as db:
         info = await pipeline.get_run(db, run_id)
+    if as_json:
+        typer.echo(dump_json(info))
+        return
     typer.echo(
         f"Run {info.id}: {info.status} (GoldSet v{info.gold_set_version}, {info.code_version})"
     )
@@ -368,11 +404,14 @@ async def run_show(run_id: uuid.UUID) -> None:
 
 @run_app.command("report")
 @command
-async def run_report(run_id: uuid.UUID) -> None:
+async def run_report(run_id: uuid.UUID, as_json: JsonOpt = False) -> None:
     """Per-vendor quality, ranking, latency, text size, cost and failures of a run."""
     async with _db() as db:
         await pipeline.get_run(db, run_id)  # NotFoundError instead of an empty table
-        typer.echo(await report_text(db, run_id))
+        if as_json:
+            typer.echo(dump_json(await report_view(db, run_id)))
+        else:
+            typer.echo(await report_text(db, run_id))
 
 
 @run_app.command("replay")
@@ -388,12 +427,12 @@ async def run_replay(run_id: uuid.UUID) -> int:
 
 @run_app.command("pooled")
 @command
-async def run_pooled(run_id: uuid.UUID) -> None:
+async def run_pooled(run_id: uuid.UUID, as_json: JsonOpt = False) -> None:
     """Pooled recall per vendor: credit for good pages the gold answer doesn't list."""
     async with _db() as db:
         await pipeline.get_run(db, run_id)
         report = pooled_recall(await build_pools(db, run_id))
-    typer.echo(pooled_text(report, run_id))
+    typer.echo(dump_json(report) if as_json else pooled_text(report, run_id))
 
 
 async def _ask(question: str) -> str:
@@ -474,19 +513,27 @@ async def run_compare_vendors(
         Metric, typer.Option(help="The ONE metric to test; choose it first")
     ] = Metric.f1,
     unit: Annotated[ScoringUnit | None, typer.Option(help="Only this question type")] = None,
+    as_json: JsonOpt = False,
 ) -> None:
     """Is vendor A better than B on the same questions? Every pair, one metric."""
     async with _db() as db:
         await pipeline.get_run(db, run_id)
         rows = await compare_vendors(db, run_id, metric, unit)
-    typer.echo(vendor_comparison_text(rows, metric, unit))
+    typer.echo(dump_json(rows) if as_json else vendor_comparison_text(rows, metric, unit))
 
 
 @run_app.command("compare")
 @command
-async def run_compare(run_a: uuid.UUID, run_b: uuid.UUID) -> int:
-    """Compare two runs' scores trial by trial (exact), and the pages they returned."""
+async def run_compare(run_a: uuid.UUID, run_b: uuid.UUID, as_json: JsonOpt = False) -> int:
+    """Compare two runs' scores trial by trial (exact), and the pages they returned.
+
+    Exit 1 if any score differs, also with --json.
+    """
     async with _db() as db:
+        if as_json:
+            view = await compare_view(db, run_a, run_b)
+            typer.echo(dump_json(view))
+            return 1 if (view.different or view.only_in_a or view.only_in_b) else 0
         result = await compare_scores(db, run_a, run_b)
         stability = await ranking_stability(db, run_a, run_b)
     typer.echo(comparison_text(result, "A", "B"))
