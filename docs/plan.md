@@ -54,6 +54,8 @@ hosted SaaS are rejected for now.
 
 **Open:** label the pool of run `6d34bc3a`, then add pooled recall to the
 published result.
+*(2026-12-30: the published result is now the five-vendor run `430e78da`, so label
+that pool instead. Existing labels carry over: they belong to a question and page.)*
 
 ## v0.2 — drift detection
 

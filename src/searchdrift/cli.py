@@ -32,7 +32,14 @@ from searchdrift.enums import RunMode, RunStatus, ScoringUnit
 from searchdrift.gold import load_gold_file
 from searchdrift.gold_store import FreezeValidationError, GoldSetFrozenError
 from searchdrift.ledger import BudgetExceededError
-from searchdrift.pooled import build_pools, pooled_recall, pooled_text, save_label, unlabeled
+from searchdrift.pooled import (
+    build_pools,
+    labelled,
+    pooled_recall,
+    pooled_text,
+    save_label,
+    unlabeled,
+)
 from searchdrift.report import (
     Metric,
     compare_scores,
@@ -468,17 +475,25 @@ def _label_positions(todo: list) -> list[str]:
 async def label(
     run_id: uuid.UUID,
     question: Annotated[str | None, typer.Option(help="Only this question key")] = None,
+    review: Annotated[
+        bool, typer.Option("--review", help="Go through your saved labels and correct them")
+    ] = False,
 ) -> None:
     """Judge the pages of a run's URL questions: is each one a right answer?
 
     Each answer is saved at once: stop with q (or Ctrl-C) and continue later.
-    A page is judged once per question, for every run.
+    A page is judged once per question, for every run: a label corrected with
+    --review changes the pooled recall of every run that has the page.
     """
+    pick = labelled if review else unlabeled
     async with _db() as db:
         await pipeline.get_run(db, run_id)
         todo = [
-            (q, p) for q, p in unlabeled(await build_pools(db, run_id)) if question in (None, q.key)
+            (q, p) for q, p in pick(await build_pools(db, run_id)) if question in (None, q.key)
         ]
+        if not todo and review:
+            typer.echo(f"No labels to review. Start with: searchdrift label {run_id}")
+            return
         if not todo:
             typer.echo(f"Nothing to label. Results: searchdrift run pooled {run_id}")
             return
@@ -493,16 +508,21 @@ async def label(
                 f"  title: {page.title}\n"
                 f"  text:  {page.text}\n"
                 f"  from:  {', '.join(page.vendors)}"
+                + (f"\n  now:   {'right' if page.relevant else 'wrong'}" if review else "")
             )
-            answer = await _ask("Right answer? y = yes, n = no, s = skip, q = quit")
+            skip = "keep" if review else "skip"
+            answer = await _ask(f"Right answer? y = yes, n = no, s = {skip}, q = quit")
             if answer == "q":
                 break
             if answer == "s":
                 continue
+            if page.relevant is (answer == "y"):
+                continue  # same verdict: labeled_at stays the time of the last change
             await save_label(db, q.question_id, page.url, answer == "y")
             await db.commit()  # one by one: quitting never loses an answer
             saved += 1
-    typer.echo(f"\n{saved} labels saved. Results: searchdrift run pooled {run_id}")
+    done = "changed" if review else "saved"
+    typer.echo(f"\n{saved} labels {done}. Results: searchdrift run pooled {run_id}")
 
 
 @run_app.command("compare-vendors")

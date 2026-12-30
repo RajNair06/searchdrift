@@ -40,7 +40,7 @@ def _without(key: str) -> dict:
 def test_repo_vendors_file_is_valid():
     file = load_vendor_file(REPO_FILE)
     by_id = {v.id: v for v in file.vendors}
-    assert set(by_id) == {"tavily", "exa", "serper", "firecrawl"}
+    assert set(by_id) == {"tavily", "exa", "serper", "firecrawl", "ateve"}
     assert by_id["firecrawl"].cost.credits_per_call == 2  # the cost that used to be hidden
 
 

@@ -16,6 +16,7 @@ SHAPES = {
     "exa": (lambda items: {"results": items}, "url", "title", "highlights"),
     "serper": (lambda items: {"organic": items}, "link", "title", "snippet"),
     "firecrawl": (lambda items: {"data": {"web": items}}, "url", "title", "description"),
+    "ateve": (lambda items: {"results": items}, "url", "title", "snippet"),
 }
 VENDORS = list(SHAPES)
 

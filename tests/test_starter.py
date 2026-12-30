@@ -19,7 +19,7 @@ def test_templates_are_valid(tmp_path):
     assert all("UNVERIFIED" in q.verification for q in gold.questions)
 
     vendors = load_vendor_file(tmp_path / "vendors.yaml")
-    assert {v.id for v in vendors.vendors} == {"tavily", "exa", "serper", "firecrawl"}
+    assert {v.id for v in vendors.vendors} == {"tavily", "exa", "serper", "firecrawl", "ateve"}
 
     # The compose Postgres, .env.example and the built-in default all agree.
     default_url = Settings.model_fields["database_url"].default

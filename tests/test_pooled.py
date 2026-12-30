@@ -7,6 +7,7 @@ page. Whether the mirror and the junk count is up to the labels.
 
 import json
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 import httpx
@@ -209,6 +210,89 @@ def test_label_positions_count_per_question():
         "question 1/2 · page 3/3",
         "question 2/2 · page 1/1",
     ]
+
+
+@pytest.fixture
+def label(db, run, monkeypatch, capsys):
+    """Run `searchdrift label` on the test session with scripted answers.
+
+    Returns the printed text. Fails if it asks more or fewer times than scripted.
+    """
+
+    @asynccontextmanager
+    async def test_db():
+        yield db
+
+    monkeypatch.setattr(cli, "_db", test_db)
+
+    async def go(*answers: str, **options) -> str:
+        left = list(answers)
+
+        async def ask(question: str) -> str:
+            return left.pop(0)
+
+        monkeypatch.setattr(cli, "_ask", ask)
+        capsys.readouterr()
+        await cli.label.__wrapped__(run.id, **options)
+        assert left == []
+        return capsys.readouterr().out
+
+    return go
+
+
+async def _verdicts(db) -> dict[str, bool]:
+    rows = await db.execute(
+        select(HumanLabel.url, HumanLabel.relevant)
+        .join(Question)
+        .where(Question.key == "asyncio-docs", HumanLabel.url.like("%.example/%"))
+    )
+    return dict(rows.all())
+
+
+async def test_cli_label_asks_only_about_unlabelled_pages(db, label):
+    out = await label("y", "q")
+    assert "mirror.example" in out and "junk.example" in out and "now:" not in out
+    assert "1 labels saved" in out
+
+    out = await label("n")  # the mirror is not asked about again
+    assert "page:  https://junk.example/x" in out and "page:  https://mirror" not in out
+    assert await _verdicts(db) == {"mirror.example/asyncio": True, "junk.example/x": False}
+
+
+async def test_cli_review_corrects_a_label(db, run, label):
+    await label("n", "n")
+    out = await label("y", "s", review=True)
+
+    # Only the two labelled pages, with the verdict they had; never the gold page.
+    assert out.count("page:") == 2 and f"page:  {GOLD}" not in out
+    assert out.count("now:   wrong") == 2
+    assert "1 labels changed" in out
+    assert await _verdicts(db) == {"mirror.example/asyncio": True, "junk.example/x": False}
+    report = pooled_recall(await build_pools(db, run.id))
+    recall = {v.vendor_id: v.pooled_recall for v in report.vendors}
+    assert recall == {"tavily": 1.0, "exa": 0.5}  # exa has the mirror, not the gold page
+
+
+async def test_cli_review_saves_only_changes(db, label, monkeypatch):
+    await label("y", "n")
+    saved = []
+
+    async def spy(db, question_id, url, relevant):
+        saved.append((url, relevant))
+
+    monkeypatch.setattr(cli, "save_label", spy)
+    assert "0 labels changed" in await label("y", "s", review=True)  # same verdict, keep
+    assert saved == []
+    assert "1 labels changed" in await label("n", "q", review=True)  # quit keeps the first
+    assert saved == [("mirror.example/asyncio", False)]
+
+
+async def test_cli_review_filters_and_handles_nothing_to_review(label):
+    assert "No labels to review" in await label(review=True)  # two pages are unlabelled
+    await label("y", "n")
+    assert "No labels to review" in await label(review=True, question="other")
+    out = await label("s", "s", review=True, question="asyncio-docs")
+    assert out.count("page:") == 2
 
 
 @pytest.fixture

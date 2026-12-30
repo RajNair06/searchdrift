@@ -147,6 +147,11 @@ def unlabeled(pools: list[PoolQuestion]) -> list[tuple[PoolQuestion, PoolPage]]:
     return [(q, p) for q in pools for p in q.pages.values() if p.relevant is None]
 
 
+def labelled(pools: list[PoolQuestion]) -> list[tuple[PoolQuestion, PoolPage]]:
+    """Pages a person judged. Not gold matches: a label can't override those."""
+    return [(q, p) for q in pools for p in q.pages.values() if p.source == "label"]
+
+
 @dataclass(frozen=True)
 class VendorPooledRecall:
     vendor_id: str

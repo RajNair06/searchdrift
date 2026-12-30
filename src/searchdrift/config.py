@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     exa_api_key: SecretStr | None = None
     serper_api_key: SecretStr | None = None
     firecrawl_api_key: SecretStr | None = None
+    ateve_api_key: SecretStr | None = None
     mock_api_key: SecretStr | None = None  # only with MOCK_VENDOR_URL (vendors/mock.py)
 
     # Where your vendors, their cost and your budgets are declared

@@ -22,6 +22,10 @@ returned), skips pages that match the gold answer, and asks about the rest →
 question, not the run: the next run of the same gold set reuses them and only
 asks about new pages.
 
+To correct a label: `searchdrift label RUN_ID --review [--question KEY]`
+(2026-12-30). It shows the pages a person labelled, with the current verdict,
+and saves only a changed answer, so `labeled_at` is the last change.
+
 ## Fields
 
 | Field | Type | Why |

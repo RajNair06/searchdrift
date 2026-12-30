@@ -259,6 +259,7 @@ a 95% confidence interval, per vendor and scoring unit (`stats.py`,
   included), else a person's label. No LLM judge (cut for v0.1).
 - **Per trial:** relevant pages it returned ÷ relevant pages in the pool.
   Vendor = mean over its trials; 95% bootstrap interval over questions.
+- **Correct a label:** `searchdrift label RUN_ID --review` (2026-12-30).
 - **Left out:** questions with any unjudged page (recall unknown), and
   questions where no vendor returned a relevant page (0 ÷ 0).
 - **Shown next to gold recall** (mean `Score.recall` on the same trials) and

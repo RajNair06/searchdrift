@@ -1,7 +1,7 @@
 """Vendor adapters: translates between vendor-specific APIs and our common interface.
 
-This package provides adapters for four search vendors (Tavily, Exa, Serper, Firecrawl)
-that implement the VendorAdapter protocol. Each adapter:
+This package provides adapters for five search vendors (Tavily, Exa, Serper,
+Firecrawl, Ateve) that implement the VendorAdapter protocol. Each adapter:
 - Builds an HttpRequest with the vendor's expected format
 - Parses the vendor's response into normalized SearchResults
 
@@ -18,6 +18,7 @@ Usage:
 
 import os
 
+from searchdrift.vendors.ateve import AteveAdapter
 from searchdrift.vendors.exa import ExaAdapter
 from searchdrift.vendors.firecrawl import FirecrawlAdapter
 from searchdrift.vendors.mock import MockAdapter
@@ -32,6 +33,7 @@ _ADAPTERS: dict[str, VendorAdapter] = {
     "exa": ExaAdapter(),
     "serper": SerperAdapter(),
     "firecrawl": FirecrawlAdapter(),
+    "ateve": AteveAdapter(),
 }
 # Never there by default: a fake vendor must not end up in a real benchmark.
 if _mock_url := os.environ.get("MOCK_VENDOR_URL"):

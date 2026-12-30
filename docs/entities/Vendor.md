@@ -229,6 +229,16 @@ plain field edits, reversible, with no side effects.
 
 ## Change log
 
+- **2026-12-30 — Ateve added as a 5th vendor** (user decision). Adapter:
+  `POST api.ateve.ai/v1/search`, body `query` + `max_results` + `safe_search`
+  (its default, pinned), results in `results[]`, text = `snippet`, auth
+  `Authorization: Bearer`. No `content`: `content.text` returns page text (the
+  length bias of Score.md §4.1), and `content.highlights` was nearly the same
+  text as `snippet` in one live check. Cost: 1 request per search, list price
+  $0.005. Free plan: 1,000 requests/**day**; we have no daily period, so the cap
+  is 1,000/month. Rate limit 45/min: a development key allows 50, a production
+  key 300. First benchmarked in run `430e78da` (2026-12-30).
+
 - **2026-12-01 — One field rule for all four adapters.** URL required
   (KeyError → the trial's `parse_error`); title and text optional: missing or
   null becomes "" and the result is scored on what it has. Before, each

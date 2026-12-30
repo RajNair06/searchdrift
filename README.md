@@ -15,7 +15,7 @@ the same frozen question set can be compared with each other.
 
 ## What it does
 
-- **Benchmarks four vendors:** Tavily, Exa, Serper and Firecrawl. They sit
+- **Benchmarks five vendors:** Tavily, Exa, Serper, Firecrawl and Ateve. They sit
   behind one adapter interface, and each gets the question text exactly as
   written.
 - **Uses a frozen gold set:** 100 questions whose answers are settled
@@ -70,7 +70,7 @@ searchdrift ...`), which also has our own 100-question gold set.
 
 ## Results
 
-Tavily, Exa, Serper and Firecrawl on our 100-question gold set, with
+Tavily, Exa, Serper, Firecrawl and Ateve on our 100-question gold set, with
 intervals, a paired comparison, latency and cost per hit:
 [docs/results/2026-12-v1.md](docs/results/2026-12-v1.md), also
 [on the website](https://rajnair06.github.io/searchdrift/results.html) with the
@@ -147,7 +147,7 @@ vendors:
 
 | Field | Meaning |
 |---|---|
-| `id` | `tavily`, `exa`, `serper` or `firecrawl` (a vendor needs an adapter) |
+| `id` | `tavily`, `exa`, `serper`, `firecrawl` or `ateve` (a vendor needs an adapter) |
 | `cost.credits_per_call` | What one search costs in the vendor's own unit. The ledger reserves this much before each live call. |
 | `cost.usd_per_call` | The list price of one search in USD. It makes vendors comparable, and the API's `max_usd` limit is checked against it. It isn't used for billing. |
 | `budget.credits` | Your own cap on credits, in the same unit as `credits_per_call`. `0` means no live calls. |
@@ -168,7 +168,7 @@ The budget only counts calls SearchDrift makes. If you use the same API key
 elsewhere, set it lower.
 
 API keys go in `.env` (`TAVILY_API_KEY`, `EXA_API_KEY`, `SERPER_API_KEY`,
-`FIRECRAWL_API_KEY`), never in `vendors.yaml`, which is committed. To use
+`FIRECRAWL_API_KEY`, `ATEVE_API_KEY`), never in `vendors.yaml`, which is committed. To use
 another vendors file, set `VENDORS_FILE` or pass `--file`.
 
 ## Run a benchmark
@@ -229,7 +229,7 @@ exa        ALL          100  100    0    0  …
 
 95% confidence intervals (bootstrap over questions, 2000 resamples):
 vendor     unit              P         R        F1     hit@1 …
-exa        ALL       0.56-0.70 0.91-0.98 0.64-0.76 0.95-1.00 …
+exa        ALL       0.55-0.70 0.87-0.96 0.62-0.75 0.90-0.98 …
 
 vendor     unit        ok %  p50 ms  p95 ms  ~tokens ~to answer      $/hit
 exa        entities   …
@@ -270,22 +270,22 @@ uv run searchdrift run compare-vendors RUN_ID --metric hit_at_1   # --unit urls|
 ```
 
 ```
-Paired comparison on hit@1, all questions (99.2% intervals: 95% across 6 pairs, 10000 resamples):
+Paired comparison on hit@1, all questions (99.5% intervals: 95% across 10 pairs, 10000 resamples):
 better     worse      questions        scores difference        interval  verdict
-exa        tavily           100  0.980  0.610     +0.370  +0.250..+0.500  exa better
-firecrawl  tavily           100  0.790  0.610     +0.180  +0.037..+0.330  firecrawl better
-serper     firecrawl        100  0.810  0.790     +0.020  -0.030..+0.070  no clear difference
+exa        tavily           100  0.940  0.580     +0.360  +0.230..+0.500  exa better
+firecrawl  ateve            100  0.690  0.520     +0.170  +0.010..+0.330  firecrawl better
+exa        serper           100  0.940  0.920     +0.020  -0.090..+0.120  no clear difference
 …
 ```
 
 - Both vendors are scored on the **same questions**, so a hard question
   lowers both and cancels out. That makes this test much sharper than
-  comparing two intervals by eye: Firecrawl's and Tavily's hit@1 intervals
+  comparing two intervals by eye: Firecrawl's and Ateve's hit@1 intervals
   overlap, but paired, Firecrawl is better.
 - **Pick ONE metric before you look,** the one your use case needs (hit@1
   for an agent that reads the top result, hit@5 for RAG, recall for research).
   Testing every metric and keeping the one that "wins" finds luck.
-- The intervals are widened for the number of pairs (6 pairs for 4 vendors),
+- The intervals are widened for the number of pairs (10 pairs for 5 vendors),
   so the chance of any false "better" stays at most 5%.
 - "no clear difference" means your questions can't tell the two apart. It
   doesn't mean they are equal; more questions might.
@@ -299,6 +299,7 @@ for it. Pooled recall fixes that, with your help:
 ```bash
 uv run searchdrift label RUN_ID              # y/n for each page not in the gold answer
 uv run searchdrift label RUN_ID --question asyncio-docs   # one question at a time
+uv run searchdrift label RUN_ID --review     # go through your labels and correct them
 uv run searchdrift run pooled RUN_ID         # the result
 ```
 

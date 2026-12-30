@@ -44,3 +44,8 @@ vendors:
     cost: {credits_per_call: 2, usd_per_call: 0.0107}  # search = 2 credits
     budget: {credits: 800, period: monthly}    # free: 1,000 credits/month
     rate_limit_per_min: 8                      # plan: 10/min
+
+  - id: ateve
+    cost: {credits_per_call: 1, usd_per_call: 0.005}  # credit = one request
+    budget: {credits: 1000, period: monthly}   # free: 1,000 requests/DAY; our cap is lower
+    rate_limit_per_min: 45                     # development key: 50/min (production: 300)

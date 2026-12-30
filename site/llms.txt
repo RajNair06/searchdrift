@@ -1,6 +1,6 @@
 # SearchDrift
 
-> SearchDrift is an open-source (MIT) Python CLI that benchmarks web search APIs such as Tavily, Exa, Serper and Firecrawl on your own frozen question set ("gold set"). It grades results with deterministic rules, not an LLM judge; reports every score with a 95% bootstrap confidence interval; runs paired comparisons that say whether one vendor is really better than another; records every response so re-grading is free and reproducible; and books API credits before spending them.
+> SearchDrift is an open-source (MIT) Python CLI that benchmarks web search APIs such as Tavily, Exa, Serper, Firecrawl and Ateve on your own frozen question set ("gold set"). It grades results with deterministic rules, not an LLM judge; reports every score with a 95% bootstrap confidence interval; runs paired comparisons that say whether one vendor is really better than another; records every response so re-grading is free and reproducible; and books API credits before spending them.
 
 Use it to choose a search API for an AI agent or RAG app on your own queries, or to check whether a vendor changed. It needs Python 3.12 and PostgreSQL (Docker Compose file included). It is installed from the GitHub repository (`uv tool install git+https://github.com/RajNair06/searchdrift`); it is not on PyPI.
 
@@ -20,7 +20,7 @@ Key facts:
 
 ## Results
 
-- [Benchmark, December 2026](https://rajnair06.github.io/searchdrift/results.html): Tavily vs Exa vs Serper vs Firecrawl on 100 questions. hit@1: Exa 0.98 (95% CI 0.95-1.00), Serper 0.81 (0.73-0.88), Firecrawl 0.79 (0.70-0.87), Tavily 0.61 (0.51-0.70). Serper vs Firecrawl: no clear difference.
+- [Benchmark, December 2026](https://rajnair06.github.io/searchdrift/results.html): Tavily vs Exa vs Serper vs Firecrawl vs Ateve on 100 questions. hit@1: Exa 0.94 (95% CI 0.90-0.98), Serper 0.92 (0.86-0.97), Firecrawl 0.69 (0.60-0.78), Tavily 0.58 (0.48-0.68), Ateve 0.52 (0.43-0.62). No clear difference: Exa vs Serper, Firecrawl vs Tavily, Tavily vs Ateve.
 - [Results as JSON](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.json): all metrics, intervals, pairwise tests, setup and caveats.
 - [Scores as CSV](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv) and [pairwise tests as CSV](https://rajnair06.github.io/searchdrift/data/pairs-2026-12-v1.csv).
 
