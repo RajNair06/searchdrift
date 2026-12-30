@@ -20,9 +20,9 @@ Key facts:
 
 ## Results
 
-- [Benchmark, December 2026](https://rajnair06.github.io/searchdrift/results.html): Tavily vs Exa vs Serper vs Firecrawl vs Ateve on 100 questions. hit@1: Exa 0.94 (95% CI 0.90-0.98), Serper 0.92 (0.86-0.97), Firecrawl 0.69 (0.60-0.78), Tavily 0.58 (0.48-0.68), Ateve 0.52 (0.43-0.62). No clear difference: Exa vs Serper, Firecrawl vs Tavily, Tavily vs Ateve.
+- [Benchmark, December 2026](https://rajnair06.github.io/searchdrift/results.html): Tavily vs Exa vs Serper vs Firecrawl vs Ateve on 100 questions. hit@1: Exa 0.94 (95% CI 0.90-0.98), Serper 0.92 (0.86-0.97), Firecrawl 0.69 (0.60-0.78), Tavily 0.58 (0.48-0.68), Ateve 0.52 (0.43-0.62). nDCG@5: Serper 0.93 (0.88-0.96), Exa 0.91 (0.87-0.95), Firecrawl 0.77 (0.70-0.83), Tavily 0.65 (0.56-0.73), Ateve 0.57 (0.49-0.67). No clear difference on hit@1: Exa vs Serper, Firecrawl vs Tavily, Tavily vs Ateve; on nDCG@5: Exa vs Serper, Tavily vs Ateve.
 - [Results as JSON](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.json): all metrics, intervals, pairwise tests, setup and caveats.
-- [Scores as CSV](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv) and [pairwise tests as CSV](https://rajnair06.github.io/searchdrift/data/pairs-2026-12-v1.csv).
+- [Scores as CSV](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv) and [pairwise tests (hit@1, nDCG@5) as CSV](https://rajnair06.github.io/searchdrift/data/pairs-2026-12-v1.csv).
 
 ## Optional
 
