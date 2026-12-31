@@ -1,0 +1,101 @@
+number,key,question,answer_type,answers,verification
+1,python-creator,Who created the Python programming language?,name,Guido van Rossum = van Rossum,https://docs.python.org/3/faq/general.html (FAQ names him as creator)
+2,linux-creator,Who created the Linux operating system?,name,Linus Torvalds = Torvalds,https://en.wikipedia.org/wiki/Linux
+3,javascript-creator,Who created the JavaScript programming language?,name,Brendan Eich = Eich,https://en.wikipedia.org/wiki/JavaScript
+4,typescript-creator,Who created TypeScript?,name,Anders Hejlsberg = Hejlsberg,https://en.wikipedia.org/wiki/TypeScript
+5,git-creator,Who created the Git version control system?,name,Linus Torvalds = Torvalds,https://en.wikipedia.org/wiki/Git
+6,titanic-year,What year did the RMS Titanic sink?,name,1912,https://en.wikipedia.org/wiki/Titanic
+7,first-moon-landing,Who was the first person to walk on the Moon?,name,Neil Armstrong = Armstrong,https://en.wikipedia.org/wiki/Apollo_11
+8,berlin-wall-fall,What year did the Berlin Wall fall?,name,1989,https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall
+9,ww2-end-year,What year did World War II end?,name,1945,https://en.wikipedia.org/wiki/World_War_II
+10,photosynthesis-gas,What gas do plants produce during photosynthesis?,name,oxygen = O2,https://en.wikipedia.org/wiki/Photosynthesis
+11,water-chemical-formula,What is the chemical formula for water?,name,H2O,https://en.wikipedia.org/wiki/Properties_of_water
+12,dna-structure-discoverers,Who proposed the double-helix structure of DNA in 1953?,name,James Watson = Watson | Francis Crick = Crick,https://en.wikipedia.org/wiki/Molecular_Structure_of_Nucleic_Acids
+13,capital-australia,What is the capital of Australia?,name,Canberra,https://en.wikipedia.org/wiki/Canberra
+14,capital-canada,What is the capital of Canada?,name,Ottawa,https://en.wikipedia.org/wiki/Ottawa
+15,largest-country,What is the largest country in the world by area?,name,Russia = Russian Federation,https://en.wikipedia.org/wiki/List_of_countries_and_dependencies_by_area
+16,spacex-founder,Who founded SpaceX?,name,Elon Musk = Musk,https://en.wikipedia.org/wiki/SpaceX
+17,amazon-founder,Who founded Amazon?,name,Jeff Bezos = Bezos,https://en.wikipedia.org/wiki/Amazon_(company)
+18,microsoft-founders,Who founded Microsoft?,name,Bill Gates = Gates | Paul Allen,https://en.wikipedia.org/wiki/Microsoft
+19,messi-sport,What sport does Lionel Messi play?,name,football = soccer,https://en.wikipedia.org/wiki/Lionel_Messi
+20,harry-potter-author,Who wrote the Harry Potter book series?,name,J.K. Rowling = JK Rowling = Joanne Rowling = Rowling,https://en.wikipedia.org/wiki/J._K._Rowling
+21,mona-lisa-artist,Who painted the Mona Lisa?,name,Leonardo da Vinci = da Vinci,https://en.wikipedia.org/wiki/Mona_Lisa
+22,general-relativity,Who developed the general theory of relativity?,name,Albert Einstein = Einstein,https://en.wikipedia.org/wiki/General_relativity
+23,nineteen-eighty-four-author,Who wrote the novel Nineteen Eighty-Four?,name,George Orwell = Orwell = Eric Arthur Blair,https://en.wikipedia.org/wiki/Nineteen_Eighty-Four
+24,largest-planet,What is the largest planet in the Solar System?,name,Jupiter,https://en.wikipedia.org/wiki/Jupiter
+25,first-iphone-year,In what year was the first Apple iPhone released?,name,2007,https://en.wikipedia.org/wiki/IPhone_(1st_generation)
+26,transformer-authors,"Who are the authors of the paper ""Attention Is All You Need""?",name,Ashish Vaswani = Vaswani | Noam Shazeer = Shazeer | Niki Parmar = Parmar | Jakob Uszkoreit = Uszkoreit | Llion Jones | Aidan N. Gomez = Aidan Gomez | Łukasz Kaiser = Lukasz Kaiser | Illia Polosukhin = Polosukhin,https://arxiv.org/abs/1706.03762 (author list)
+27,google-founders,Who founded Google?,name,Larry Page | Sergey Brin = Brin,https://en.wikipedia.org/wiki/Google
+28,apple-founders,Who founded Apple Computer in 1976?,name,Steve Jobs | Steve Wozniak = Wozniak | Ronald Wayne = Ron Wayne,https://en.wikipedia.org/wiki/Apple_Inc.
+29,rust-creator,Who created the Rust programming language?,name,Graydon Hoare = Hoare,https://en.wikipedia.org/wiki/Rust_(programming_language)
+30,unix-creators,Who created the Unix operating system at Bell Labs?,name,Ken Thompson | Dennis Ritchie = Ritchie,https://en.wikipedia.org/wiki/Unix
+31,www-inventor,Who invented the World Wide Web?,name,Tim Berners-Lee = Berners-Lee,https://en.wikipedia.org/wiki/World_Wide_Web
+32,go-language-designers,Who designed the Go programming language at Google?,name,Robert Griesemer = Griesemer | Rob Pike | Ken Thompson,https://go.dev/doc/faq (history section)
+33,postgres-origin,At which university did the POSTGRES database project start?,name,University of California Berkeley = UC Berkeley = Berkeley,https://www.postgresql.org/docs/current/history.html
+34,redis-creator,Who created the Redis database?,name,Salvatore Sanfilippo = Sanfilippo = antirez,https://en.wikipedia.org/wiki/Redis
+35,sqlite-creator,Who created SQLite?,name,D. Richard Hipp = Richard Hipp,https://www.sqlite.org/crew.html
+36,java-creator,Who created the Java programming language?,name,James Gosling = Gosling,https://en.wikipedia.org/wiki/Java_(programming_language)
+37,linux-kernel-license,Under which license is the Linux kernel released?,name,GPLv2 = GPL-2.0 = GPL version 2 = GNU General Public License version 2 = GNU GPL v2,https://www.kernel.org/doc/html/latest/process/license-rules.html
+38,turing-award-2018,Who received the 2018 ACM Turing Award?,name,Yoshua Bengio = Bengio | Geoffrey Hinton = Hinton | Yann LeCun = LeCun,https://awards.acm.org/about/2018-turing
+39,penicillin-discoverer,Who discovered penicillin?,name,Alexander Fleming = Fleming,https://en.wikipedia.org/wiki/Penicillin
+40,periodic-table-creator,Who published the first widely recognised periodic table of the elements in 1869?,name,Dmitri Mendeleev = Mendeleev = Mendeleyev,https://en.wikipedia.org/wiki/Dmitri_Mendeleev
+41,perseverance-rover,Which NASA rover landed on Mars in February 2021?,name,Perseverance,https://science.nasa.gov/mission/mars-2020-perseverance/
+42,hubble-launch-year,In what year was the Hubble Space Telescope launched?,name,1990,https://en.wikipedia.org/wiki/Hubble_Space_Telescope
+43,magic-flute-composer,Who composed the opera The Magic Flute?,name,Wolfgang Amadeus Mozart = Mozart,https://en.wikipedia.org/wiki/The_Magic_Flute
+44,hundred-years-solitude-author,Who wrote the novel One Hundred Years of Solitude?,name,Gabriel García Márquez = Gabriel Garcia Marquez = García Márquez = Garcia Marquez,https://en.wikipedia.org/wiki/One_Hundred_Years_of_Solitude
+45,capital-mongolia,What is the capital of Mongolia?,name,Ulaanbaatar = Ulan Bator,https://en.wikipedia.org/wiki/Ulaanbaatar
+46,first-woman-nobel,Who was the first woman to win a Nobel Prize?,name,Marie Curie = Marie Skłodowska-Curie = Marie Sklodowska-Curie,https://www.nobelprize.org/prizes/physics/1903/marie-curie/facts/
+47,cap-theorem-author,Who first proposed the CAP theorem for distributed systems?,name,Eric Brewer = Brewer,https://en.wikipedia.org/wiki/CAP_theorem
+48,raft-authors,Who are the authors of the Raft consensus algorithm paper?,name,Diego Ongaro = Ongaro | John Ousterhout = Ousterhout,https://raft.github.io/raft.pdf (author list)
+49,ddia-author,Who wrote the book Designing Data-Intensive Applications?,name,Martin Kleppmann = Kleppmann,https://dataintensive.net/
+50,fastapi-creator,Who created the FastAPI web framework?,name,Sebastián Ramírez = Sebastian Ramirez = tiangolo,https://github.com/fastapi/fastapi
+51,python-asyncio-docs,Where is the official Python documentation for the asyncio module?,page,https://docs.python.org/3/library/asyncio.html,HTTP 200 (2026-11-28)
+52,python-asyncio-eventloop-docs,Where is the official Python documentation page for the asyncio event loop?,page,https://docs.python.org/3/library/asyncio-eventloop.html,HTTP 200 (2026-11-28)
+53,python-json-docs,Where is the official Python documentation for the json module?,page,https://docs.python.org/3/library/json.html,HTTP 200 (2026-11-28)
+54,python-dataclasses-docs,Where is the official Python documentation for the dataclasses module?,page,https://docs.python.org/3/library/dataclasses.html,HTTP 200 (2026-11-28)
+55,python-tutorial,Where is the official Python tutorial?,page,https://docs.python.org/3/tutorial/ (prefix),HTTP 200 (2026-11-28); prefix = any tutorial chapter
+56,python-downloads,Where can I download Python from the official Python website?,page,https://www.python.org/downloads/ (prefix),HTTP 200 (2026-11-28); prefix = per-OS download pages
+57,pep8,"Where is PEP 8, the style guide for Python code?",page,https://peps.python.org/pep-0008/ | https://www.python.org/dev/peps/pep-0008/,HTTP 200 (2026-11-28); second URL is the old official address (redirects)
+58,mdn-javascript,Where is the MDN Web Docs reference for JavaScript?,page,https://developer.mozilla.org/en-US/docs/Web/JavaScript (prefix),HTTP 200 (2026-11-28); prefix = MDN JavaScript section
+59,rust-book,Where can I read The Rust Programming Language book online?,page,https://doc.rust-lang.org/book/ (prefix),HTTP 200 (2026-11-28); prefix = any chapter
+60,rust-install,Where is the official page explaining how to install Rust?,page,https://www.rust-lang.org/tools/install,HTTP 200 (2026-11-28)
+61,rust-vec-docs,Where is the Rust standard library documentation for Vec?,page,https://doc.rust-lang.org/std/vec/struct.Vec.html,HTTP 200 (2026-11-28)
+62,go-tour,Where is the official interactive Tour of Go?,page,https://go.dev/tour/ (prefix) | https://tour.golang.org/,HTTP 200 (2026-11-28); tour.golang.org is the old official address
+63,git-rebase-docs,Where is the official Git reference documentation for the git rebase command?,page,https://git-scm.com/docs/git-rebase (prefix),HTTP 200 (2026-11-28); prefix = versioned copies (/git-rebase/2.x)
+64,kubernetes-pods-docs,Where is the official Kubernetes documentation page that explains Pods?,page,https://kubernetes.io/docs/concepts/workloads/pods/,HTTP 200 (2026-11-28)
+65,fastapi-tutorial,Where is the official FastAPI tutorial?,page,https://fastapi.tiangolo.com/tutorial/ (prefix),HTTP 200 (2026-11-28); prefix = tutorial chapters
+66,uv-docs,Where is the official documentation for the uv Python package manager?,page,https://docs.astral.sh/uv/ (prefix),HTTP 200 (2026-11-28)
+67,react-usestate-docs,Where is the official React documentation for the useState hook?,page,https://react.dev/reference/react/useState,HTTP 200 (2026-11-28)
+68,httpx-timeouts-docs,Where is the HTTPX documentation page about timeouts?,page,https://www.python-httpx.org/advanced/timeouts/,HTTP 200 (2026-11-28)
+69,sqlite-wal-docs,Where is the SQLite documentation page about write-ahead logging (WAL)?,page,https://www.sqlite.org/wal.html,HTTP 200 (2026-11-28)
+70,epoll-man-page,Where is the Linux man page for epoll?,page,https://man7.org/linux/man-pages/man7/epoll.7.html,HTTP 200 (2026-11-28)
+71,rfc-http-semantics,"Where is RFC 9110, the HTTP Semantics specification?",page,https://www.rfc-editor.org/rfc/rfc9110 | https://www.rfc-editor.org/rfc/rfc9110.html | https://www.rfc-editor.org/info/rfc9110 | https://datatracker.ietf.org/doc/html/rfc9110 | https://datatracker.ietf.org/doc/rfc9110/,HTTP 200 (2026-11-28); all five are official IETF/RFC Editor copies
+72,rfc-json,"Where is RFC 8259, the JSON specification?",page,https://www.rfc-editor.org/rfc/rfc8259 | https://www.rfc-editor.org/rfc/rfc8259.html | https://www.rfc-editor.org/info/rfc8259 | https://datatracker.ietf.org/doc/html/rfc8259 | https://datatracker.ietf.org/doc/rfc8259/,HTTP 200 (2026-11-28); all five are official IETF/RFC Editor copies
+73,rfc-http2,"Where is RFC 9113, the HTTP/2 specification?",page,https://www.rfc-editor.org/rfc/rfc9113 | https://www.rfc-editor.org/rfc/rfc9113.html | https://www.rfc-editor.org/info/rfc9113 | https://datatracker.ietf.org/doc/html/rfc9113 | https://datatracker.ietf.org/doc/rfc9113/,HTTP 200 (2026-11-28); all five are official IETF/RFC Editor copies
+74,arxiv-attention,"Where is the arXiv page for the paper ""Attention Is All You Need""?",page,https://arxiv.org/abs/1706.03762 | https://arxiv.org/pdf/1706.03762,HTTP 200 (2026-11-28). Known gap - versioned URLs (abs/1706.03762v7) don't match
+75,arxiv-bert,Where is the arXiv page for the BERT paper by Devlin et al.?,page,https://arxiv.org/abs/1810.04805 | https://arxiv.org/pdf/1810.04805,HTTP 200 (2026-11-28). Known gap - versioned URLs don't match
+76,cloudflare-what-is-dns,"Where is the Cloudflare Learning Center article ""What is DNS?""",page,https://www.cloudflare.com/learning/dns/what-is-dns/,blocks bots (HTTP 403); open in a browser
+77,github-cpython,"Where is the GitHub repository for CPython, the reference Python interpreter?",page,https://github.com/python/cpython (prefix),HTTP 200 (2026-11-28); prefix = any page in the repo
+78,github-linux,Where is Linus Torvalds' Linux kernel source repository?,page,https://github.com/torvalds/linux (prefix) | https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git (prefix),HTTP 200 for GitHub (2026-11-28); kernel.org is the primary official tree
+79,github-fastapi,Where is the GitHub repository for FastAPI?,page,https://github.com/fastapi/fastapi (prefix) | https://github.com/tiangolo/fastapi (prefix),HTTP 200 (2026-11-28); tiangolo/fastapi is the old official address (redirects)
+80,pypi-requests,Where is the PyPI page for the Python requests library?,page,https://pypi.org/project/requests/ (prefix),HTTP 200 (2026-11-28); prefix = release pages
+81,npm-react,Where is the npm package page for React?,page,https://www.npmjs.com/package/react (prefix),blocks bots (HTTP 403); open in a browser
+82,stackoverflow-undo-commit,"Where is the Stack Overflow question ""How do I undo the most recent local commits in Git?""",page,https://stackoverflow.com/questions/927358 (prefix),blocks bots (HTTP 403); open in a browser; prefix = question URL with its slug
+83,wiki-turing-test,Where is the English Wikipedia article about the Turing test?,page,https://en.wikipedia.org/wiki/Turing_test,HTTP 200 (2026-11-28)
+84,wiki-cap-theorem,Where is the English Wikipedia article about the CAP theorem?,page,https://en.wikipedia.org/wiki/CAP_theorem,HTTP 200 (2026-11-28)
+85,wiki-byzantine-fault,Where is the English Wikipedia article about the Byzantine generals problem?,page,https://en.wikipedia.org/wiki/Byzantine_fault | https://en.wikipedia.org/wiki/Byzantine_generals_problem,HTTP 200 (2026-11-28); second URL redirects to the first
+86,britannica-photosynthesis,Where is the Encyclopaedia Britannica article on photosynthesis?,page,https://www.britannica.com/science/photosynthesis (prefix),blocks bots (HTTP 403); open in a browser
+87,osm-map-features,Where is the OpenStreetMap wiki page listing map features?,page,https://wiki.openstreetmap.org/wiki/Map_features,HTTP 200 (2026-11-28)
+88,letsencrypt-how-it-works,Where is the Let's Encrypt page that explains how it works?,page,https://letsencrypt.org/how-it-works/,HTTP 200 (2026-11-28)
+89,us-constitution-transcript,Where is the full transcript of the US Constitution on the National Archives website?,page,https://www.archives.gov/founding-docs/constitution-transcript,HTTP 200 (2026-11-28)
+90,udhr-un,Where is the Universal Declaration of Human Rights on the United Nations website?,page,https://www.un.org/en/about-us/universal-declaration-of-human-rights,HTTP 200 (2026-11-28)
+91,gutenberg-pride-prejudice,Where is the Project Gutenberg ebook of Pride and Prejudice?,page,https://www.gutenberg.org/ebooks/1342 (prefix),blocks bots (HTTP 503); open in a browser
+92,who-malaria-factsheet,Where is the World Health Organization fact sheet on malaria?,page,https://www.who.int/news-room/fact-sheets/detail/malaria,HTTP 200 (2026-11-28)
+93,cdc-measles,Where is the CDC's main page about measles?,page,https://www.cdc.gov/measles/ (prefix),blocks bots (HTTP 403); open in a browser
+94,mayo-type2-diabetes,Where is the Mayo Clinic page on the symptoms and causes of type 2 diabetes?,page,https://www.mayoclinic.org/diseases-conditions/type-2-diabetes/symptoms-causes/syc-20351193 (prefix),blocks bots (HTTP 403); open in a browser
+95,imdb-shawshank,Where is the IMDb page for the film The Shawshank Redemption?,page,https://www.imdb.com/title/tt0111161/ (prefix),HTTP 202 (bot check); open in a browser
+96,olympics-tokyo-2020,Where is the official Olympics page for the Tokyo 2020 Olympic Games?,page,https://www.olympics.com/en/olympic-games/tokyo-2020 (prefix),automated check timed out; open in a browser
+97,british-museum-rosetta,Where is the British Museum collection page for the Rosetta Stone?,page,https://www.britishmuseum.org/collection/object/Y_EA24,blocks bots (HTTP 403); open in a browser
+98,nobel-curie-1903,Where is the Nobel Prize facts page for Marie Curie's 1903 Nobel Prize in Physics?,page,https://www.nobelprize.org/prizes/physics/1903/marie-curie/ (prefix),HTTP 200 (2026-11-28); prefix = facts/biography subpages
+99,unesco-great-wall,Where is the UNESCO World Heritage List page for the Great Wall of China?,page,https://whc.unesco.org/en/list/438 (prefix),blocks bots (HTTP 403); open in a browser
+100,nist-fips-197,"Where is the NIST publication page for FIPS 197, the AES standard?",page,https://csrc.nist.gov/pubs/fips/197/final,HTTP 200 (2026-11-28)
