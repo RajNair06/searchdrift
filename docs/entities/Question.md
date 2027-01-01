@@ -148,6 +148,9 @@ version goes into Run provenance.)
 | `scoring_unit` | TEXT, CHECK in (`entities`, `urls`) | no | Tells the scorer which matching rule to use and what shape `gold` has. |
 | `gold` | JSONB | no | The gold answer: a non-empty list of gold items. Shape depends on `scoring_unit` (see §7). |
 | `verification` | TEXT | no | How you know the gold answer is correct (a source URL + a short note). Required on purpose: an unverified gold answer makes every score built on it worthless. |
+| `intent` | TEXT, a lowercase slug | yes | Kind of search, e.g. `discovery`. Free text: a team names its own. Added 2027-01-01. |
+| `variant_of` | TEXT, a key in the same GoldSet | yes | The original this question rephrases; NULL = an original. A key, not an id: it is in the file and in the content hash, and ids differ per database. Added 2027-01-01. |
+| `constraints` | JSONB | yes | Conditions the answer must meet: `[{"text": ..., "aliases": [...]}]`. Entity questions only. Added 2027-01-01. |
 | `created_at` | TIMESTAMPTZ, default now() | no | When the row was created. Standard audit field. |
 
 **Constraints**
@@ -258,6 +261,20 @@ individual gold items for the LLM judge in week 6).
 > `mount-everest-country`, `closest-star`, `speed-of-light`) and all 25
 > homepage URL questions were replaced before the v1 freeze.
 
+> **Rules added 2027-01-01 (gold set v2, user decisions).**
+>
+> 12. **A question never contains its own answer.** Pages repeat the words of a
+>     query, so the answer would be "found" in results that answer nothing. The
+>     loader rejects it for every entity question.
+> 13. **A rephrasing (`variant_of`) writes only its key and text.** The loader
+>     copies scoring unit, gold, intent and constraints from the original, so
+>     two phrasings can't get different answers. One level only. It may have its
+>     own `verification`, to stay UNVERIFIED until a person checks that it asks
+>     the same thing.
+> 14. **Discovery questions have a definite target:** describe one thing without
+>     naming it. Open-ended ones ("find startups doing X") have no complete gold.
+> 15. **Never find, choose or drop a question using a benchmarked vendor.**
+
 ## 9. State and lifecycle
 
 A Question has no state machine of its own. Its lifecycle follows its GoldSet:
@@ -307,9 +324,9 @@ Questions are managed through their GoldSet (designed in the GoldSet doc):
 
 | Idea | Why not now |
 |---|---|
-| `category` (technical, general, …) | **Considered and rejected (2026-11-22).** Grading depends on the answer's shape (`scoring_unit`), not the topic, and recency is handled by allowing only settled answers (§4). Cost: no per-topic leaderboard breakdown. Cheap to add later in a new GoldSet version if that breakdown is wanted. |
+| `category` (technical, general, …) | **Reversed 2027-01-01: built as `intent`,** because every vendor finds all the v1 facts and the question is now which vendor is good at which kind of search. Was: considered and rejected (2026-11-22). Grading depends on the answer's shape (`scoring_unit`), not the topic, and recency is handled by allowing only settled answers (§4). Cost: no per-topic leaderboard breakdown. Cheap to add later in a new GoldSet version if that breakdown is wanted. |
 | `difficulty` tag | Same reasoning; revisit only if we need to check the gold set's difficulty mix. |
-| Separate `query` field | **Rejected (2026-11-22).** A hand-written keyword query picks a query style, and vendors handle styles differently (Serper/Google likes keywords; Exa and Tavily are built for natural language), so it would quietly favour some vendors. Sending the natural-language `text` is fairer and closer to how agents and RAG apps really call these APIs. |
+| Separate `query` field | **Still rejected;** since 2027-01-01 a keyword phrasing can be a `variant_of` question, so the effect of query style is measured instead of hidden in the score. Original reason (2026-11-22): A hand-written keyword query picks a query style, and vendors handle styles differently (Serper/Google likes keywords; Exa and Tavily are built for natural language), so it would quietly favour some vendors. Sending the natural-language `text` is fairer and closer to how agents and RAG apps really call these APIs. |
 | Ambiguous questions | Break rule 1 (one checkable answer) and add noise to the drift signal. Maybe later, with the LLM judge or Tier 2. |
 | Per-question `k` | k is a Run setting so all questions are measured the same way. |
 | Separate gold-items table | See §7. |

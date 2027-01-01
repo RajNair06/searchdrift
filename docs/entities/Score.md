@@ -278,7 +278,7 @@ stored, so any recorded run has it without a replay.
 
 | Metric | Definition |
 |---|---|
-| sites | distinct hosts in one response (`stability.distinct_sites`), mean per vendor. `www.` is ignored; subdomains count as different sites. |
+| sites | shown as `4.9/5`: 4.9 sites among 5 results. Distinct hosts in one response (`stability.distinct_sites`), mean per vendor. `www.` is ignored; subdomains count as different sites. |
 | answer in text | share of responses whose title + text, **uncut**, mention **every** gold name (`scoring.answer_in_text`). Name questions only. 95% interval over questions. |
 | $ per answer | price × (succeeded + failed calls) / responses that contain the answer |
 
@@ -290,6 +290,26 @@ stored, so any recorded run has it without a replay.
 - **Sites is descriptive.** Five pages of the official docs can beat five blogs.
 - **First result (run `430e78da`):** answer in text is 1.00 for all five
   vendors. The v1 name questions can't separate them on this; v2 is for that.
+
+### 4.10 Intents and rephrasings in reports (2027-01-01)
+
+- **Rephrasings are left out of every average**, interval, comparison, pool and
+  cost per hit. A question in three wordings would count three times. They are
+  used only by phrasing robustness (chunk 2c). `compare_scores` and the
+  stability tables pair single trials, so they keep them. Failures are listed
+  for the whole run.
+- **By-intent table** (`report.intent_summary`, `intents` in the JSON): hit@1,
+  hit@5 and nDCG@5 with 95% intervals, per intent and vendor. No table if the
+  gold set has no intents.
+- **`--intent X`** on `run report` and `run compare-vendors` (`?intent=` in the
+  API). An unknown intent is an error that lists the real ones.
+- **Correction:** with `--intent`, Bonferroni counts pairs × ALL intents of the
+  run (5 vendors, 3 intents: 30 tests, 99.8% intervals). Someone who checks one
+  intent usually checks them all. Without `--intent` nothing changes.
+- **Resamples** grow so that each tail keeps at least 25
+  (`stats.paired_resamples`): 30 tests use 30,000. Up to 10 tests it stays 10,000.
+- **40 questions per intent is few:** only differences of roughly 0.25 or more
+  will be clear.
 
 ## 5. Fields
 
@@ -365,6 +385,7 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 
 ## 10. Change log
 
+- **2027-01-01 — intents and rephrasings in reports (§4.10).**
 - **2027-01-01 — what the responses contain (§4.9):** sites, answer in text,
   $ per answer. Computed from the recordings; no new columns.
 - **2026-12-29 — pooled recall (§4.8)** with human labels (`human_labels`,

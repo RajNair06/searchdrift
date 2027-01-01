@@ -30,6 +30,17 @@
 # after you check each answer yourself. Keep the quotes: a text with ": "
 # in it ("checked: https://...") is not valid YAML without them.
 
+# Optional fields:
+#   intent       the kind of search, in your own words: lowercase-with-dashes.
+#   variant_of   the key of a question this one rephrases. Write only key, text
+#                and variant_of: the answer is copied from the original.
+#   constraints  (entities only) conditions the answer must meet, each with the
+#                words that prove it:
+#                  constraints:
+#                    - {text: released under the MIT license, aliases: [MIT License]}
+#
+# A question may not contain its own answer: pages repeat the query's words.
+
 version: 1
 description: My first gold set.
 

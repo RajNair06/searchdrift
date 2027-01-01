@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from searchdrift import cli
@@ -327,3 +327,13 @@ async def test_api(db, run, client):
         "tavily": 1.0,
     }
     assert bad.status_code == 404  # not a question
+
+
+async def test_a_rephrasing_has_no_pool(db, run):
+    """A person would have to judge the same pages once per wording."""
+    await db.execute(
+        update(Question)
+        .where(Question.key == "asyncio-docs", Question.gold_set_id == run.gold_set_id)
+        .values(variant_of="linux-creator")
+    )
+    assert await build_pools(db, run.id) == []

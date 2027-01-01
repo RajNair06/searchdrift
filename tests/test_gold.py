@@ -140,3 +140,65 @@ def test_unverified_keys():
     draft["verification"] = "UNVERIFIED — https://example.org"
     gold_set = GoldSetFile.model_validate(_file(verified, draft))
     assert gold_set.unverified_keys() == ["q2"]
+
+
+# ---------------------------------------------------------------------------
+# Intent, rephrasings, constraints
+# ---------------------------------------------------------------------------
+
+CONSTRAINT = {"text": "is a language", "aliases": ["programming language"]}
+
+
+def _variant(key="q1-kw", text="python creator", of="q1", **extra) -> dict:
+    return {"key": key, "text": text, "variant_of": of, **extra}
+
+
+def test_new_fields_are_optional():
+    [q] = GoldSetFile.model_validate(_file(_entity())).questions
+    assert (q.intent, q.variant_of, q.constraints) == (None, None, None)
+
+
+def test_variant_takes_everything_but_its_text_from_the_original():
+    original = _entity() | {"intent": "facts", "constraints": [CONSTRAINT]}
+    # The variant comes first: order in the file must not matter.
+    variant, q = GoldSetFile.model_validate(_file(_variant(), original)).questions
+    assert variant.text == "python creator" and variant.variant_of == "q1"
+    for field in ("scoring_unit", "gold", "intent", "constraints", "verification"):
+        assert getattr(variant, field) == getattr(q, field), field
+
+
+def test_variant_can_be_unverified_on_its_own():
+    draft = _variant(verification="UNVERIFIED - same meaning?")
+    assert GoldSetFile.model_validate(_file(_entity(), draft)).unverified_keys() == ["q1-kw"]
+
+
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ([_variant(of="nope")], "must be the key of an original"),
+        ([_variant(of="q1-kw")], "must be the key of an original"),  # itself
+        ([_variant(), _variant("q2", "x", of="q1-kw")], "must be the key of an original"),
+        ([_variant(intent="facts")], "takes intent from its original"),
+        ([_variant(text="Who created Python?")], "duplicate question text"),
+    ],
+)
+def test_bad_variant_rejected(extra, message):
+    assert message in _error(_file(_entity(), *extra))
+
+
+@pytest.mark.parametrize("intent", ["Discovery", "long tail", "", "-x"])
+def test_intent_must_be_a_slug(intent):
+    assert "intent" in _error(_file(_entity() | {"intent": intent}))
+
+
+def test_constraint_rules():
+    _error(_file(_entity() | {"constraints": []}))
+    _error(_file(_entity() | {"constraints": [{"text": "no evidence", "aliases": []}]}))
+    empty = {"text": "x", "aliases": ["!!!"]}
+    assert "empty after normalisation" in _error(_file(_entity() | {"constraints": [empty]}))
+    _error(_file(_url() | {"constraints": [CONSTRAINT]}))  # entity questions only
+
+
+def test_answer_in_its_own_question_rejected():
+    giveaway = _entity(text="Is Guido van Rossum the creator of Python?")
+    assert "contains its own answer" in _error(_file(giveaway))

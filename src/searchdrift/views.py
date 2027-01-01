@@ -16,10 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from searchdrift import pipeline
 from searchdrift.report import (
     ContentSummary,
+    IntentSummary,
     RankingStability,
+    check_intent,
     compare_scores,
     content_summary,
     failures,
+    intent_summary,
     ranking_stability,
     repeat_stability,
     vendor_summary,
@@ -66,17 +69,25 @@ class ReportOut(BaseModel):
     run_id: uuid.UUID
     vendors: list[dict]
     failures: list[dict]
+    intents: list[IntentSummary]  # empty if the gold set has no intents
     content: list[ContentSummary]  # by scoring unit, no total row
     repeat_stability: list[RankingStability]  # empty if the run has one repeat
 
 
-async def report_view(db: AsyncSession, run_id: uuid.UUID) -> ReportOut:
-    """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures."""
+async def report_view(
+    db: AsyncSession, run_id: uuid.UUID, intent: str | None = None
+) -> ReportOut:
+    """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures.
+
+    intent: `vendors` and `content` cover only that intent; the rest stays whole.
+    """
+    await check_intent(db, run_id, intent)
     return ReportOut(
         run_id=run_id,
-        vendors=[asdict(r) for r in await vendor_summary(db, run_id)],
+        vendors=[asdict(r) for r in await vendor_summary(db, run_id, intent)],
         failures=[asdict(f) for f in await failures(db, run_id)],
-        content=await content_summary(db, run_id),
+        intents=await intent_summary(db, run_id),
+        content=await content_summary(db, run_id, intent),
         repeat_stability=await repeat_stability(db, run_id),
     )
 

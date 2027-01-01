@@ -68,6 +68,16 @@ def bootstrap_cis(
 PAIRED_RESAMPLES = 10_000
 
 
+def paired_resamples(confidence: float) -> int:
+    """Resamples for one paired interval: at least 25 in each tail.
+
+    The end of an interval is read from its tail. 30 tests (10 pairs × 3 intents)
+    mean 99.83% intervals, and 10,000 resamples would leave 8 there: too few
+    for a stable end. Up to 10 tests this is the 10,000 it always was.
+    """
+    return max(PAIRED_RESAMPLES, round(25 / ((1 - confidence) / 2)))
+
+
 def paired_bootstrap_ci(
     a: Sequence[Sequence[float]],
     b: Sequence[Sequence[float]],

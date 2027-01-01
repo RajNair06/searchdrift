@@ -287,6 +287,9 @@ exa        serper           100  0.940  0.920     +0.020  -0.090..+0.120  no cle
   Testing every metric and keeping the one that "wins" finds luck.
 - The intervals are widened for the number of pairs (10 pairs for 5 vendors),
   so the chance of any false "better" stays at most 5%.
+- If your questions have an `intent` (the kind of search), `run report` adds a
+  table per intent, and `--intent NAME` narrows both commands to one. The
+  intervals are then widened for all your intents too.
 - "no clear difference" means your questions can't tell the two apart. It
   doesn't mean they are equal; more questions might.
 

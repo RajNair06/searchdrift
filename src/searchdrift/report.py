@@ -5,6 +5,11 @@ Four questions, answered from the database:
   2. Does replaying the run give the same scores? → compare_scores()
   3. Does the vendor return the same pages?     → ranking_stability(), repeat_stability()
   4. What is in the responses?                  → content_summary()
+  5. Which kind of search is a vendor good at?  → intent_summary()
+
+Rephrasings (Question.variant_of) are left out of 1, 4 and 5: a question
+asked in three wordings would count three times. compare_scores() and the
+stability functions pair single trials, so they keep them.
 
 1 and 2 are SQL over trials + scores. 3 and 4 read the recorded responses, because
 the returned URLs and texts are not stored in a column. Nothing here writes.
@@ -26,15 +31,16 @@ from sqlalchemy.orm import aliased
 
 from searchdrift.enums import ScoringUnit, TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial, Vendor
+from searchdrift.runner import RunError
 from searchdrift.scoring import answer_in_text
 from searchdrift.stability import distinct_sites, rbo, url_overlap
 from searchdrift.stats import (
     CONFIDENCE,
-    PAIRED_RESAMPLES,
     RESAMPLES,
     bootstrap_ci,
     bootstrap_cis,
     paired_bootstrap_ci,
+    paired_resamples,
 )
 from searchdrift.vendors import get_adapter
 from searchdrift.vendors.types import SearchResult
@@ -104,7 +110,43 @@ class VendorSummary:
     ci95: dict[str, tuple[float, float] | None] = field(default_factory=dict)
 
 
-async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSummary]:
+def _originals(run_id: uuid.UUID, intent: str | None) -> list:
+    """WHERE conditions every average shares: no rephrasings, maybe one intent."""
+    conditions = [Trial.run_id == run_id, Question.variant_of.is_(None)]
+    if intent is not None:
+        conditions.append(Question.intent == intent)
+    return conditions
+
+
+async def run_intents(db: AsyncSession, run_id: uuid.UUID) -> list[str]:
+    """The intents of a run's questions, sorted. Empty for a gold set without them."""
+    rows = await db.scalars(
+        select(Question.intent)
+        .join(Trial, Trial.question_id == Question.id)
+        .where(*_originals(run_id, None), Question.intent.is_not(None))
+        .distinct()
+        .order_by(Question.intent)
+    )
+    return list(rows)
+
+
+async def check_intent(db: AsyncSession, run_id: uuid.UUID, intent: str | None) -> list[str]:
+    """Return the run's intents; raise if the asked one isn't among them.
+
+    Without this a typo gives an empty table, which reads like "no data".
+    """
+    intents = await run_intents(db, run_id)
+    if intent is not None and intent not in intents:
+        raise RunError(
+            f"No questions with intent {intent!r} in this run. "
+            f"It has: {', '.join(intents) or 'no intents'}"
+        )
+    return intents
+
+
+async def vendor_summary(
+    db: AsyncSession, run_id: uuid.UUID, intent: str | None = None
+) -> list[VendorSummary]:
     """One row per (vendor, scoring unit), plus one total row per vendor.
 
     Split by scoring unit because the two kinds aren't comparable: a URL
@@ -152,12 +194,12 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
         .join(Question, Question.id == Trial.question_id)
         .outerjoin(Score, Score.trial_id == Trial.id)  # outer: failed trials still count
         .outerjoin(Cassette, Cassette.id == Trial.cassette_id)
-        .where(Trial.run_id == run_id)
+        .where(*_originals(run_id, intent))
         .group_by(Trial.vendor_id, func.rollup(Question.scoring_unit))
         # NULLS LAST puts each vendor's total row after its per-unit rows.
         .order_by(Trial.vendor_id, Question.scoring_unit.asc().nulls_last())
     )
-    cis = await vendor_cis(db, run_id)
+    cis = await vendor_cis(db, run_id, intent)
     return [
         replace(r, ci95=cis.get((r.vendor_id, r.scoring_unit), {}))
         for r in (VendorSummary(*row) for row in (await db.execute(query)).all())
@@ -168,7 +210,9 @@ async def vendor_summary(db: AsyncSession, run_id: uuid.UUID) -> list[VendorSumm
 MetricValues = dict[tuple[str, str | None], dict[str, dict[str, list[float]]]]
 
 
-async def _metric_values(db: AsyncSession, run_id: uuid.UUID) -> MetricValues:
+async def _metric_values(
+    db: AsyncSession, run_id: uuid.UUID, intent: str | None = None
+) -> MetricValues:
     """Every scored trial's CI_METRICS values, grouped by question.
 
     The bootstrap needs the values, not just their mean, and resamples whole
@@ -180,7 +224,7 @@ async def _metric_values(db: AsyncSession, run_id: uuid.UUID) -> MetricValues:
         select(Trial.vendor_id, Question.scoring_unit, Question.key, Score)
         .join(Score, Score.trial_id == Trial.id)  # inner: only scored trials, like avg()
         .join(Question, Question.id == Trial.question_id)
-        .where(Trial.run_id == run_id)
+        .where(*_originals(run_id, intent))
         .order_by(Question.key, Trial.repeat_index)
     )
     values = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
@@ -195,14 +239,49 @@ async def _metric_values(db: AsyncSession, run_id: uuid.UUID) -> MetricValues:
 
 
 async def vendor_cis(
-    db: AsyncSession, run_id: uuid.UUID
+    db: AsyncSession, run_id: uuid.UUID, intent: str | None = None
 ) -> dict[tuple[str, str | None], dict[str, tuple[float, float] | None]]:
     """{(vendor, scoring unit or None = all): {metric: 95% interval}}."""
     return {
         # Every metric is a key; one never measured (old grades) gets None.
         group: bootstrap_cis({m: list(metrics.get(m, {}).values()) for m in CI_METRICS})
-        for group, metrics in (await _metric_values(db, run_id)).items()
+        for group, metrics in (await _metric_values(db, run_id, intent)).items()
     }
+
+
+@dataclass(frozen=True)
+class IntentSummary:
+    """One vendor on one kind of search."""
+
+    intent: str
+    vendor_id: str
+    questions: int  # with at least one scored trial
+    means: dict[str, float | None]  # CI_METRICS, over scored trials
+    ci95: dict[str, tuple[float, float] | None]
+
+
+async def intent_summary(db: AsyncSession, run_id: uuid.UUID) -> list[IntentSummary]:
+    """Every (intent, vendor), or [] if the gold set has no intents."""
+    out = []
+    for intent in await run_intents(db, run_id):  # a handful: one query each is fine
+        values = await _metric_values(db, run_id, intent)
+        for (vendor_id, unit), metrics in sorted(values.items(), key=lambda item: item[0][0]):
+            if unit is not None:
+                continue  # only the vendor's total: an intent is the split here
+            groups = {m: list(metrics.get(m, {}).values()) for m in CI_METRICS}
+            out.append(
+                IntentSummary(
+                    intent=intent,
+                    vendor_id=vendor_id,
+                    questions=len(groups["f1"]),
+                    means={
+                        m: fmean(v for vs in g for v in vs) if g else None
+                        for m, g in groups.items()
+                    },
+                    ci95=bootstrap_cis(groups),
+                )
+            )
+    return out
 
 
 @dataclass(frozen=True)
@@ -217,12 +296,17 @@ class VendorComparison:
     difference: float  # better_score - worse_score, so never negative
     low: float  # interval for the difference
     high: float
-    confidence: float  # of each interval, after the correction for several pairs
+    confidence: float  # of each interval, after the correction for several tests
+    tests: int  # how many it corrects for: pairs, times the run's intents if one was chosen
     verdict: str  # "<better> better" if low > 0, else "no clear difference"
 
 
 async def compare_vendors(
-    db: AsyncSession, run_id: uuid.UUID, metric: str = "f1", scoring_unit: str | None = None
+    db: AsyncSession,
+    run_id: uuid.UUID,
+    metric: str = "f1",
+    scoring_unit: str | None = None,
+    intent: str | None = None,
 ) -> list[VendorComparison]:
     """Every pair of vendors in a run, compared on one metric (paired bootstrap).
 
@@ -230,17 +314,22 @@ async def compare_vendors(
     and some would "win" by luck. The pairs of that metric are corrected
     together (Bonferroni): with 6 pairs, each interval is 99.2% instead of 95%,
     so the chance of ANY false win stays at most 5%.
+
+    With an intent, the correction also counts the run's other intents. Whoever
+    asks about one usually looks at all of them, and the code can't tell.
     """
     if metric not in CI_METRICS:
         raise ValueError(f"unknown metric {metric!r}; choose one of {', '.join(CI_METRICS)}")
-    values = await _metric_values(db, run_id)
+    intents = await check_intent(db, run_id, intent)
+    values = await _metric_values(db, run_id, intent)
     by_vendor = {
         vendor_id: metrics.get(metric, {})
         for (vendor_id, unit), metrics in values.items()
         if unit == scoring_unit
     }
     pairs = list(combinations(sorted(by_vendor), 2))
-    confidence = 1 - (1 - CONFIDENCE) / max(len(pairs), 1)
+    tests = max(len(pairs), 1) * (1 if intent is None else len(intents))
+    confidence = 1 - (1 - CONFIDENCE) / tests
     out = []
     for a, b in pairs:
         keys = sorted(by_vendor[a].keys() | by_vendor[b].keys())  # fixed order, as above
@@ -248,6 +337,7 @@ async def compare_vendors(
             [by_vendor[a].get(k, []) for k in keys],
             [by_vendor[b].get(k, []) for k in keys],
             confidence=confidence,
+            resamples=paired_resamples(confidence),
         )
         if result is None:
             continue  # no question scored for both
@@ -268,6 +358,7 @@ async def compare_vendors(
                 low=low,
                 high=high,
                 confidence=confidence,
+                tests=tests,
                 verdict=f"{a} better" if low > 0 else "no clear difference",
             )
         )
@@ -428,7 +519,9 @@ class ContentSummary:
     usd_per_answer: float | None
 
 
-async def content_summary(db: AsyncSession, run_id: uuid.UUID) -> list[ContentSummary]:
+async def content_summary(
+    db: AsyncSession, run_id: uuid.UUID, intent: str | None = None
+) -> list[ContentSummary]:
     """One row per (vendor, scoring unit), read from the recorded responses.
 
     Nothing is stored: any recorded run has these numbers, however old,
@@ -437,14 +530,15 @@ async def content_summary(db: AsyncSession, run_id: uuid.UUID) -> list[ContentSu
     questions = {
         q_id: (key, unit, gold)
         for q_id, key, unit, gold in await db.execute(
-            select(Question.id, Question.key, Question.scoring_unit, Question.gold).where(
-                Question.id.in_(select(Trial.question_id).where(Trial.run_id == run_id))
-            )
+            select(Question.id, Question.key, Question.scoring_unit, Question.gold)
+            .join(Trial, Trial.question_id == Question.id)
+            .where(*_originals(run_id, intent))
         )
     }
     responses = defaultdict(lambda: defaultdict(list))  # [(vendor, unit)][question id]
     for (q_id, vendor_id, _), results in (await _results(db, run_id)).items():
-        responses[vendor_id, questions[q_id][1]][q_id].append(results)
+        if q_id in questions:  # not a rephrasing, nor another intent
+            responses[vendor_id, questions[q_id][1]][q_id].append(results)
 
     paid = {  # (vendor, unit) -> (finished calls, price of one)
         (vendor_id, unit): (calls, usd)
@@ -453,7 +547,7 @@ async def content_summary(db: AsyncSession, run_id: uuid.UUID) -> list[ContentSu
             .join(Question, Question.id == Trial.question_id)
             .join(Vendor, Vendor.id == Trial.vendor_id)
             .where(
-                Trial.run_id == run_id,
+                *_originals(run_id, intent),
                 Trial.status.in_([TrialStatus.SUCCEEDED, TrialStatus.FAILED]),
             )
             .group_by(Trial.vendor_id, Question.scoring_unit, Vendor.usd_per_call)
@@ -563,13 +657,14 @@ def content_text(rows: list[ContentSummary], summary: list[VendorSummary]) -> st
     chars = {(r.vendor_id, r.scoring_unit): r.context_chars for r in summary}
     lines = [
         "What the responses contain (full text, no cut):",
-        f"{'vendor':<10} {'unit':<9} {'results':>7} {'sites':>6} "
+        f"{'vendor':<10} {'unit':<9} {'sites':>9} "
         f"{'answer in text':>14} {'95% CI':>10} {'~tokens':>8} {'$/answer':>10}",
     ]
     for r in rows:
+        sites = f"{r.sites:.1f}/{round(r.results, 1):g}"  # of the results returned
         usd = "-" if r.usd_per_answer is None else f"{r.usd_per_answer:.4f}"
         lines.append(
-            f"{r.vendor_id:<10} {r.scoring_unit:<9} {r.results:>7.1f} {r.sites:>6.1f} "
+            f"{r.vendor_id:<10} {r.scoring_unit:<9} {sites:>9} "
             f"{_num(r.answer_in_text):>14} {_ci(r.answer_ci95):>10} "
             f"{_tokens(chars.get((r.vendor_id, r.scoring_unit))):>8} {usd:>10}"
         )
@@ -579,11 +674,47 @@ def content_text(rows: list[ContentSummary], summary: list[VendorSummary]) -> st
     return "\n".join(lines)
 
 
-async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
-    """The per-vendor tables + failure lines of a run, as printable text."""
-    summary = await vendor_summary(db, run_id)
+def intent_text(rows: list[IntentSummary], run_id: uuid.UUID) -> str:
+    """The per-intent table, or "" if the gold set has no intents."""
+    if not rows:
+        return ""
     lines = [
-        f"Report for run {run_id}",
+        "By intent (means, and 95% intervals in brackets):",
+        f"{'intent':<16} {'vendor':<10} {'questions':>9} {'hit@1':>17} {'hit@5':>17} "
+        f"{'nDCG@5':>17}",
+    ]
+    for r in rows:
+        cells = " ".join(
+            f"{f'{_num(r.means[m])} ({_ci(r.ci95[m])})':>17}"
+            for m in ("hit_at_1", "hit_at_5", "ndcg_at_5")
+        )
+        lines.append(f"{r.intent:<16} {r.vendor_id:<10} {r.questions:>9} {cells}")
+    lines.append(
+        f"Is one really better? searchdrift run compare-vendors {run_id} "
+        "--metric <one> --intent <one>"
+    )
+    return "\n".join(lines)
+
+
+async def _rephrasings(db: AsyncSession, run_id: uuid.UUID) -> int:
+    return await db.scalar(
+        select(func.count(func.distinct(Trial.question_id)))
+        .join(Question, Question.id == Trial.question_id)
+        .where(Trial.run_id == run_id, Question.variant_of.is_not(None))
+    )
+
+
+async def report_text(db: AsyncSession, run_id: uuid.UUID, intent: str | None = None) -> str:
+    """The per-vendor tables + failure lines of a run, as printable text."""
+    await check_intent(db, run_id, intent)
+    summary = await vendor_summary(db, run_id, intent)
+    title = f"Report for run {run_id}"
+    if intent is not None:
+        title += f", intent {intent} only (repeats and failures: the whole run)"
+    lines = [title]
+    if rephrasings := await _rephrasings(db, run_id):
+        lines.append(f"{rephrasings} rephrased questions are left out of every average.")
+    lines += [
         f"{'vendor':<10} {'unit':<9} {'trials':>6} {'ok':>4} {'fail':>4} {'skip':>4} "
         f"{'P':>6} {'R':>6} {'F1':>6} {'hit@1':>6} {'hit@3':>6} {'hit@5':>6} "
         f"{'MRR':>6} {'nDCG@5':>6}",
@@ -620,7 +751,10 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
             f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} {ok:>6} {p50:>7} {p95:>7} "
             f"{_tokens(r.context_chars):>8} {_tokens(r.chars_to_answer):>10} {usd:>10}"
         )
-    content = content_text(await content_summary(db, run_id), summary)
+    by_intent = intent_text(await intent_summary(db, run_id), run_id) if intent is None else ""
+    if by_intent:
+        lines += ["", by_intent]
+    content = content_text(await content_summary(db, run_id, intent), summary)
     if content:
         lines += ["", content]
     noise = stability_text(
@@ -659,15 +793,19 @@ def comparison_text(result: ScoreComparison, a_name: str, b_name: str) -> str:
     return "\n".join(lines)
 
 
-def vendor_comparison_text(rows: list[VendorComparison], metric: str, unit: str | None) -> str:
+def vendor_comparison_text(
+    rows: list[VendorComparison], metric: str, unit: str | None, intent: str | None = None
+) -> str:
     """The pairwise table, best difference first."""
     if not rows:
         return "Nothing to compare: the run needs 2+ vendors with scores for this metric."
     label = CI_LABELS[list(CI_METRICS).index(metric)]
+    which = f"{unit or 'all'} questions" + (f", intent {intent}" if intent else "")
+    corrected = f"{rows[0].tests} tests (pairs × intents)" if intent else f"{len(rows)} pairs"
     lines = [
-        f"Paired comparison on {label}, {unit or 'all'} questions "
-        f"({rows[0].confidence:.1%} intervals: 95% across {len(rows)} pairs, "
-        f"{PAIRED_RESAMPLES} resamples):",
+        f"Paired comparison on {label}, {which} "
+        f"({rows[0].confidence:.1%} intervals: 95% across {corrected}, "
+        f"{paired_resamples(rows[0].confidence)} resamples):",
         f"{'better':<10} {'worse':<10} {'questions':>9} {'scores':>13} "
         f"{'difference':>10} {'interval':>15}  verdict",
     ]

@@ -4,10 +4,12 @@ Each test uses its own GoldSet version (77701…) inside the savepoint from
 the `db` fixture, so nothing persists and the real v1 is never touched.
 """
 
-import pytest
-from sqlalchemy import select
+from pathlib import Path
 
-from searchdrift.gold import GoldSetFile
+import pytest
+from sqlalchemy import func, select
+
+from searchdrift.gold import GoldSetFile, load_gold_file
 from searchdrift.gold_store import (
     FreezeValidationError,
     GoldSetFrozenError,
@@ -178,3 +180,68 @@ async def test_tamper_detected_after_freeze(db):
     await db.flush()
 
     assert not await content_hash_matches(db, gold_set)
+
+
+# ---------------------------------------------------------------------------
+# Optional fields (intent, variant_of, constraints)
+# ---------------------------------------------------------------------------
+
+V1 = Path(__file__).parent.parent / "goldsets" / "v1.yaml"
+# Stored when v1 was frozen on 2026-11-28. Never update it to make a test pass.
+V1_HASH = "c7f369da4c1ff50bb6e7598a5e9a2be4161dc4052241908aeb6e02c65cc0baef"
+
+
+def _rich(key: str) -> dict:
+    evidence = {"text": "wrote notes", "aliases": ["Notes"]}
+    return _question(key) | {"intent": "multi", "constraints": [evidence]}
+
+
+async def test_new_fields_leave_the_frozen_v1_hash_alone(db):
+    file = load_gold_file(V1).model_copy(update={"version": 77731})
+    gold_set = await sync_gold_set(db, file)
+    assert (await freeze_gold_set(db, 77731)).content_hash == V1_HASH
+    assert await content_hash_matches(db, gold_set)
+
+
+async def test_unset_constraints_are_sql_null(db):
+    """Not the JSON value null, which IS NULL would miss."""
+    gold_set = await sync_gold_set(db, _file(77732, _question("a"), _rich("b")))
+    unset = select(func.count()).where(
+        Question.gold_set_id == gold_set.id, Question.constraints.is_(None)
+    )
+    assert await db.scalar(unset) == 1
+
+
+async def test_optional_fields_are_stored_hashed_and_frozen(db):
+    variant = {"key": "b", "text": "a, in other words", "variant_of": "a"}
+    gold_set = await sync_gold_set(db, _file(77733, _rich("a"), variant))
+    await freeze_gold_set(db, 77733)
+    rows = await _questions(db, gold_set)
+    assert rows["b"].variant_of == "a" and rows["b"].intent == "multi"
+    assert rows["b"].constraints == [{"text": "wrote notes", "aliases": ["Notes"]}]
+
+    for field, value in (("intent", "other"), ("variant_of", None), ("constraints", None)):
+        before = getattr(rows["b"], field)
+        setattr(rows["b"], field, value)
+        await db.flush()
+        assert not await content_hash_matches(db, gold_set), field
+        setattr(rows["b"], field, before)
+        await db.flush()
+    assert await content_hash_matches(db, gold_set)
+
+
+async def test_freeze_refuses_a_variant_with_another_answer(db):
+    variant = {"key": "b", "text": "a, in other words", "variant_of": "a"}
+    gold_set = await sync_gold_set(db, _file(77734, _question("a"), variant))
+    row = (await _questions(db, gold_set))["b"]
+    row.gold = [{"name": "Alan Turing", "aliases": ["Alan Turing"]}]
+    await db.flush()
+    with pytest.raises(FreezeValidationError, match="differs from 'a'"):
+        await freeze_gold_set(db, 77734)
+
+
+async def test_sync_clears_a_removed_field(db):
+    await sync_gold_set(db, _file(77735, _rich("a")))
+    gold_set = await sync_gold_set(db, _file(77735, _question("a")))
+    row = (await _questions(db, gold_set))["a"]
+    assert row.intent is None and row.constraints is None

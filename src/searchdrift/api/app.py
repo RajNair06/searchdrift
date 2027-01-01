@@ -162,10 +162,13 @@ async def get_run(run_id: uuid.UUID, db: DB) -> pipeline.RunInfo:
 
 
 @app.get("/runs/{run_id}/report")
-async def run_report(run_id: uuid.UUID, db: DB) -> ReportOut:
-    """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures."""
+async def run_report(run_id: uuid.UUID, db: DB, intent: str | None = None) -> ReportOut:
+    """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures.
+
+    intent: only that kind of search in `vendors` and `content`; empty = all.
+    """
     await pipeline.get_run(db, run_id)  # 404 instead of an empty report
-    return await report_view(db, run_id)
+    return await report_view(db, run_id, intent)
 
 
 class PoolPageOut(BaseModel):
@@ -227,14 +230,19 @@ async def run_pooled_recall(run_id: uuid.UUID, db: DB) -> PooledReport:
 
 @app.get("/runs/{run_id}/vendor-comparison")
 async def run_vendor_comparison(
-    run_id: uuid.UUID, db: DB, metric: Metric = Metric.f1, unit: ScoringUnit | None = None
+    run_id: uuid.UUID,
+    db: DB,
+    metric: Metric = Metric.f1,
+    unit: ScoringUnit | None = None,
+    intent: str | None = None,
 ) -> list[VendorComparison]:
     """Every pair of vendors on ONE metric (paired bootstrap, corrected for the pairs).
 
-    unit: only that question type; empty = all questions.
+    unit: only that question type; empty = all questions. intent: only that kind
+    of search; the correction then counts every intent of the run.
     """
     await pipeline.get_run(db, run_id)
-    return await compare_vendors(db, run_id, metric, unit)
+    return await compare_vendors(db, run_id, metric, unit, intent)
 
 
 @app.get("/runs/{run_a}/compare/{run_b}")

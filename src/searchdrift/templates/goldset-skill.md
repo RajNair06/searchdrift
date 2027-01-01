@@ -94,6 +94,20 @@ A result is right if its URL is the page. `http`/`https`, `www.`, a trailing
   the one users want. Say which you chose.
 - Use the canonical address you get after redirects, opened in a browser.
 
+### Optional fields
+
+- `intent`: the kind of search, as a lowercase slug the team chooses
+  (`discovery`, `troubleshooting`). Use the same few slugs throughout.
+- `variant_of`: the key of a question this one rephrases. Write only `key`,
+  `text`, `variant_of` and `verification: "UNVERIFIED - same meaning?"`; the
+  answer is copied from the original. It must ask exactly the same thing.
+- `constraints` (name answers only): conditions stated in the question, each
+  with the words that prove it on a page:
+  `- {text: released under the MIT license, aliases: [MIT License]}`
+
+A question may not contain any alias of its own answer: pages repeat the words
+of a query, so a wrong result would count as right. Validation refuses it.
+
 ## 5. Mark every answer UNVERIFIED
 
 Write `verification` as `"UNVERIFIED - <where to check it>"`, in quotes (a

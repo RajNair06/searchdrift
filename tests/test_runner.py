@@ -27,6 +27,7 @@ from searchdrift.report import (
     comparison_text,
     content_summary,
     failures,
+    intent_summary,
     ranking_stability,
     repeat_stability,
     report_text,
@@ -871,3 +872,89 @@ async def test_compare_vendors_rejects_unknown_metric(db):
     with pytest.raises(ValueError, match="unknown metric"):
         await compare_vendors(db, live.id, "accuracy")
     assert "Nothing to compare" in vendor_comparison_text([], "f1", None)
+
+
+# ---------------------------------------------------------------------------
+# Intents and rephrasings (chunk 2b)
+# ---------------------------------------------------------------------------
+
+
+async def _intent_run(db, version, monkeypatch) -> Run:
+    """linux-creator (intent "hard"), its rephrasing, python-creator (intent "easy").
+
+    Exa answers all three. Tavily misses linux and its rephrasing.
+    """
+    monkeypatch.setitem(QUESTIONS, "linux-kw", ("linux creator", "Linus Torvalds"))
+    await _vendors(db, "tavily", "exa")
+    gold_set = await _gold_set(db, version)
+    for key, values in {
+        "linux-creator": {"intent": "hard"},
+        "linux-kw": {"intent": "hard", "variant_of": "linux-creator"},
+        "python-creator": {"intent": "easy"},
+    }.items():
+        await db.execute(
+            update(Question)
+            .where(Question.gold_set_id == gold_set.id, Question.key == key)
+            .values(**values)
+        )
+    miss = (200, _body("tavily", "nothing"))
+    run = await _source_run(
+        db,
+        gold_set,
+        ["tavily", "exa"],
+        override={("linux-creator", "tavily", 1): miss, ("linux-kw", "tavily", 1): miss},
+    )
+    await score_run(db, run.id)
+    return run
+
+
+async def test_rephrasings_are_left_out_of_every_average(db, monkeypatch):
+    run = await _intent_run(db, 77741, monkeypatch)
+
+    total = {r.vendor_id: r for r in await vendor_summary(db, run.id) if r.scoring_unit is None}
+    content = {r.vendor_id: r for r in await content_summary(db, run.id)}
+    [pair] = await compare_vendors(db, run.id, "hit_at_5")
+
+    # 1 of 2, not 1 of 3: the rephrasing would count the same miss twice.
+    assert (total["tavily"].trials, total["tavily"].hit_at_5) == (2, 0.5)
+    assert total["tavily"].usd_per_hit == pytest.approx(0.02)
+    assert (content["tavily"].responses, content["tavily"].answer_in_text) == (2, 0.5)
+    assert content["tavily"].usd_per_answer == pytest.approx(0.02)
+    assert (pair.questions, pair.difference, pair.tests) == (2, 0.5, 1)
+    assert "1 rephrased questions are left out" in await report_text(db, run.id)
+
+
+async def test_intent_summary_and_filter(db, monkeypatch):
+    run = await _intent_run(db, 77742, monkeypatch)
+
+    rows = {(r.intent, r.vendor_id): r for r in await intent_summary(db, run.id)}
+    assert {k: (r.questions, r.means["hit_at_5"]) for k, r in rows.items()} == {
+        ("easy", "exa"): (1, 1.0),
+        ("easy", "tavily"): (1, 1.0),
+        ("hard", "exa"): (1, 1.0),
+        ("hard", "tavily"): (1, 0.0),
+    }
+    hard = {r.vendor_id: r for r in await vendor_summary(db, run.id, "hard")}
+    assert (hard["tavily"].trials, hard["tavily"].hit_at_5) == (1, 0.0)
+    assert hard["tavily"].ci95["hit_at_5"] == (0.0, 0.0)
+    assert {r.answer_in_text for r in await content_summary(db, run.id, "hard")} == {0.0, 1.0}
+    assert "By intent" in await report_text(db, run.id)
+    assert "intent hard only" in await report_text(db, run.id, "hard")
+
+
+async def test_comparing_one_intent_corrects_for_all_of_them(db, monkeypatch):
+    run = await _intent_run(db, 77743, monkeypatch)
+
+    [pair] = await compare_vendors(db, run.id, "hit_at_5", intent="hard")
+
+    assert (pair.better, pair.difference, pair.questions) == ("exa", 1.0, 1)
+    assert pair.tests == 2 and pair.confidence == pytest.approx(0.975)  # 1 pair × 2 intents
+    text = vendor_comparison_text([pair], "hit_at_5", None, "hard")
+    assert "intent hard" in text and "2 tests (pairs × intents)" in text
+
+
+async def test_unknown_intent_names_the_real_ones(db, monkeypatch):
+    run = await _intent_run(db, 77744, monkeypatch)
+    for call in (report_text(db, run.id, "hrad"), compare_vendors(db, run.id, "f1", None, "hrad")):
+        with pytest.raises(RunError, match="It has: easy, hard"):
+            await call

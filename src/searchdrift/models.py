@@ -203,6 +203,14 @@ class Question(Base):
     scoring_unit: Mapped[ScoringUnit] = mapped_column(EnumText(ScoringUnit))
     gold: Mapped[dict] = mapped_column(JSONB)
     verification: Mapped[str] = mapped_column(Text)
+    # All three are optional, and NULL in gold sets older than 2027-01-01.
+    intent: Mapped[str | None] = mapped_column(Text)  # kind of search, e.g. 'discovery'
+    # Key (not id) of the question this one rephrases, in the same gold set:
+    # keys are in the file and in the content hash; ids differ per database.
+    variant_of: Mapped[str | None] = mapped_column(Text)
+    # none_as_null: without it None is stored as the JSON value null, which
+    # IS NULL does not find.
+    constraints: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

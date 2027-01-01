@@ -5,7 +5,13 @@ from types import SimpleNamespace
 import pytest
 
 from searchdrift.report import CI_METRICS
-from searchdrift.stats import bootstrap_ci, bootstrap_cis, paired_bootstrap_ci
+from searchdrift.stats import (
+    PAIRED_RESAMPLES,
+    bootstrap_ci,
+    bootstrap_cis,
+    paired_bootstrap_ci,
+    paired_resamples,
+)
 
 
 def coin(n: int) -> list[list[float]]:
@@ -112,3 +118,12 @@ class TestPairedBootstrap:
         _, low95, high95 = paired_bootstrap_ci(a, b, confidence=0.95)
         _, low99, high99 = paired_bootstrap_ci(a, b, confidence=1 - 0.05 / 6)
         assert low99 < low95 and high99 > high95
+
+
+def test_paired_resamples_grow_with_the_number_of_tests():
+    def per_tail(tests):
+        confidence = 1 - 0.05 / tests
+        return paired_resamples(confidence) * (1 - confidence) / 2
+
+    assert paired_resamples(1 - 0.05 / 10) == PAIRED_RESAMPLES  # published intervals don't move
+    assert per_tail(30) == pytest.approx(25, abs=0.1)

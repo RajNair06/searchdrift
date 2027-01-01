@@ -135,6 +135,7 @@ JsonOpt = Annotated[
     bool,
     typer.Option("--json", help="Print JSON instead of a table: the same shape as the HTTP API"),
 ]
+IntentOpt = Annotated[str | None, typer.Option(help="Only questions with this intent")]
 VendorsFileOpt = Annotated[
     str | None, typer.Option("--file", help="Vendors file (default: VENDORS_FILE or vendors.yaml)")
 ]
@@ -206,6 +207,9 @@ def goldset_check(path: str, as_json: JsonOpt = False) -> None:
         typer.secho(f"Error: {exc}", fg="red", err=True)
         raise typer.Exit(1) from None
     units = Counter(q.scoring_unit.value for q in gold.questions)
+    # Originals only: a rephrasing is not one more question of its intent.
+    intents = Counter(q.intent for q in gold.questions if q.intent and not q.variant_of)
+    variants = sum(1 for q in gold.questions if q.variant_of)
     waiting = gold.unverified_keys()
     if as_json:
         summary = {
@@ -215,6 +219,8 @@ def goldset_check(path: str, as_json: JsonOpt = False) -> None:
             "questions": len(gold.questions),
             "entity_questions": units["entities"],
             "url_questions": units["urls"],
+            "intents": dict(intents),
+            "variants": variants,
             "unverified": waiting,  # freezing refuses the file until this is empty
         }
         typer.echo(dump_json(summary))
@@ -223,6 +229,10 @@ def goldset_check(path: str, as_json: JsonOpt = False) -> None:
         f"{path}: valid. v{gold.version}, {len(gold.questions)} questions "
         f"({units['entities']} entities, {units['urls']} urls)."
     )
+    if intents:
+        typer.echo("Intents: " + ", ".join(f"{name} {n}" for name, n in sorted(intents.items())))
+    if variants:
+        typer.echo(f"{variants} of the questions are rephrasings (variant_of).")
     if waiting:
         typer.echo(f"{len(waiting)} still UNVERIFIED (freezing refuses them): {', '.join(waiting)}")
 
@@ -411,14 +421,16 @@ async def run_show(run_id: uuid.UUID, as_json: JsonOpt = False) -> None:
 
 @run_app.command("report")
 @command
-async def run_report(run_id: uuid.UUID, as_json: JsonOpt = False) -> None:
+async def run_report(
+    run_id: uuid.UUID, intent: IntentOpt = None, as_json: JsonOpt = False
+) -> None:
     """Per-vendor quality, ranking, latency, text size, cost and failures of a run."""
     async with _db() as db:
         await pipeline.get_run(db, run_id)  # NotFoundError instead of an empty table
         if as_json:
-            typer.echo(dump_json(await report_view(db, run_id)))
+            typer.echo(dump_json(await report_view(db, run_id, intent)))
         else:
-            typer.echo(await report_text(db, run_id))
+            typer.echo(await report_text(db, run_id, intent))
 
 
 @run_app.command("replay")
@@ -533,13 +545,14 @@ async def run_compare_vendors(
         Metric, typer.Option(help="The ONE metric to test; choose it first")
     ] = Metric.f1,
     unit: Annotated[ScoringUnit | None, typer.Option(help="Only this question type")] = None,
+    intent: IntentOpt = None,
     as_json: JsonOpt = False,
 ) -> None:
     """Is vendor A better than B on the same questions? Every pair, one metric."""
     async with _db() as db:
         await pipeline.get_run(db, run_id)
-        rows = await compare_vendors(db, run_id, metric, unit)
-    typer.echo(dump_json(rows) if as_json else vendor_comparison_text(rows, metric, unit))
+        rows = await compare_vendors(db, run_id, metric, unit, intent)
+    typer.echo(dump_json(rows) if as_json else vendor_comparison_text(rows, metric, unit, intent))
 
 
 @run_app.command("compare")

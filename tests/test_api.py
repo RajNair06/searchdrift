@@ -105,6 +105,9 @@ async def test_run_show_report_and_compare(db, client):
     assert row["success_rate"] is None  # nothing finished: no division by zero
     assert missing.status_code == 404
     assert pairs.status_code == 200 and pairs.json() == []  # one vendor, nothing scored
+    no_intent = await client.get(f"/runs/{run_id}/report", params={"intent": "x"})
+    assert no_intent.status_code == 422 and "no intents" in no_intent.json()["detail"]
+    assert report.json()["intents"] == []
     assert bad_metric.status_code == 422 and no_run.status_code == 404
 
 

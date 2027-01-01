@@ -84,6 +84,8 @@ async def build_pools(db: AsyncSession, run_id: uuid.UUID) -> list[PoolQuestion]
             Trial.run_id == run_id,
             Trial.status == TrialStatus.SUCCEEDED,
             Question.scoring_unit == ScoringUnit.URLS,
+            # A rephrasing would ask a person to judge the same pages again.
+            Question.variant_of.is_(None),
         )
         .order_by(Question.key, Trial.vendor_id, Trial.repeat_index)
     )

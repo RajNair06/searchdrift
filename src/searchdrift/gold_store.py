@@ -17,12 +17,16 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift.enums import GoldSetStatus
-from searchdrift.gold import UNVERIFIED, GoldQuestion, GoldSetFile
+from searchdrift.gold import UNVERIFIED, GoldQuestion, GoldSetFile, variant_problems
 from searchdrift.models import GoldSet, Question
 
 # Fields that define a question's content. Excludes id and created_at, which
 # differ between machines even when the exam is identical (GoldSet.md §6).
 CONTENT_FIELDS = ("key", "text", "scoring_unit", "gold", "verification")
+# Added 2027-01-01, after v1 was frozen. Part of the content only when set:
+# hashing "intent": null would change the hash of every older gold set, and a
+# frozen exam nobody touched would look edited.
+OPTIONAL_FIELDS = ("intent", "variant_of", "constraints")
 
 _question_adapter: TypeAdapter = TypeAdapter(GoldQuestion)
 
@@ -76,6 +80,10 @@ async def sync_gold_set(db: AsyncSession, gold_file: GoldSetFile) -> GoldSet:
             # stored gold is explicit and the content hash sees every field.
             "gold": [item.model_dump() for item in q.gold],
             "verification": q.verification,
+            "intent": q.intent,
+            "variant_of": q.variant_of,
+            # Page questions have no constraints field at all.
+            "constraints": [c.model_dump() for c in getattr(q, "constraints", None) or []] or None,
         }
         row = existing.pop(q.key, None)
         if row is None:
@@ -93,14 +101,24 @@ async def sync_gold_set(db: AsyncSession, gold_file: GoldSetFile) -> GoldSet:
     return gold_set
 
 
+def _content(q: Question) -> dict:
+    """What defines this question: every required field + the optional ones in use."""
+    content = {field: getattr(q, field) for field in CONTENT_FIELDS}
+    for field in OPTIONAL_FIELDS:
+        value = getattr(q, field)
+        if value is not None:
+            content[field] = value
+    return content
+
+
 def compute_content_hash(questions: list[Question]) -> str:
     """SHA-256 of the canonical JSON of all questions, sorted by key.
 
     Same content → same hash, on any machine: questions sorted by key,
-    object keys sorted, no extra whitespace, only CONTENT_FIELDS.
+    object keys sorted, no extra whitespace, only _content().
     """
     content = sorted(
-        ({field: getattr(q, field) for field in CONTENT_FIELDS} for q in questions),
+        (_content(q) for q in questions),
         key=lambda item: item["key"],
     )
     canonical = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -138,11 +156,10 @@ async def freeze_gold_set(db: AsyncSession, version: int) -> GoldSet:
         # Re-check the rows themselves: they could have been edited in SQL
         # after the file was loaded.
         try:
-            _question_adapter.validate_python(
-                {field: getattr(q, field) for field in CONTENT_FIELDS}
-            )
+            _question_adapter.validate_python(_content(q))
         except ValidationError as exc:
             problems.append(f"{q.key}: invalid ({exc.error_count()} errors)")
+    problems += variant_problems(questions)
     unverified = sorted(q.key for q in questions if UNVERIFIED in q.verification)
     if unverified:
         problems.append(f"{len(unverified)} UNVERIFIED: {', '.join(unverified)}")
