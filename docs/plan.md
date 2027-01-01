@@ -57,6 +57,28 @@ published result.
 *(2026-12-30: the published result is now the five-vendor run `430e78da`, so label
 that pool instead. Existing labels carry over: they belong to a question and page.)*
 
+## Next — search intents and answerability (2027-01-01, before v0.2)
+
+*Added 2027-01-01 (user): v1 covers only settled facts and known pages, and the
+facts are saturated (every vendor finds all 50). This comes before drift.*
+
+Part A, no LLM:
+1. ✅ Source diversity, answer in text and $ per answer, from recorded runs.
+2. Gold-set fields `intent`, `variant_of`, `constraints`; reports per intent;
+   phrasing robustness and constraint coverage.
+3. Gold set v2: 120 questions (40 each: semantic discovery with a definite
+   target, long-tail technical, multiple constraints) + 60 rephrasings.
+   Pilot of 10 per intent first.
+4. One live run on v2. Main metric, chosen now: hit@5.
+
+Part B, needs an LLM (confirm after part A):
+
+5. Answerability: Gemini reads one response and answers or says "insufficient";
+   code grades the answer against gold (a reader, not a judge).
+6. Follow-up searches, at most 3 in total: searches, $ and time per answer.
+
+Freshness stays out.
+
 ## v0.2 — drift detection
 
 - Freeze a baseline per vendor (fixed, chosen manually).

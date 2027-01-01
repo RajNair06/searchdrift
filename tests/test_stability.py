@@ -2,7 +2,7 @@
 
 import pytest
 
-from searchdrift.stability import rbo, url_overlap
+from searchdrift.stability import distinct_sites, rbo, url_overlap
 
 A, B, C, D = (f"https://{x}.com" for x in "abcd")
 
@@ -33,3 +33,10 @@ def test_overlap_value():
 
 def test_rbo_change_at_the_top_costs_more():
     assert rbo([A, B, C], [D, B, C]) < rbo([A, B, C], [A, B, D])
+
+
+def test_distinct_sites():
+    assert distinct_sites([]) == 0
+    same = ["https://www.a.com/x", "http://A.com/y#top", "https://a.com?q=1", "https://a.com"]
+    assert distinct_sites(same) == 1
+    assert distinct_sites([A, B, "https://docs.a.com/x"]) == 3  # a subdomain is its own site

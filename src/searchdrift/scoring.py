@@ -191,6 +191,24 @@ def entity_text(result: SearchResult, text_limit: int = TEXT_LIMIT) -> str:
     return f"{normalize_text(result.title)} {text}".strip()
 
 
+def answer_in_text(results: list[SearchResult], gold: list[dict]) -> bool:
+    """Does the response, read in FULL, mention every gold entity?
+
+    Two differences from recall: no cut at TEXT_LIMIT, because an LLM reads
+    everything the vendor returned, and all or nothing, because half of a
+    list of authors does not answer the question.
+
+    It is a ceiling, not answerability: a name that is absent can't be quoted,
+    but one that is present may still sit in a sentence about something else.
+    """
+    # Result by result: glued together, the end of one text and the start of
+    # the next could form a name that no page contains.
+    texts = [f"{normalize_text(r.title)} {normalize_text(r.text)}" for r in results]
+    return all(
+        any(mentions(text, alias) for text in texts for alias in item["aliases"]) for item in gold
+    )
+
+
 def _dedupe(results: list[SearchResult]) -> list[SearchResult]:
     """Drop repeated URLs (same canonical URL), keeping the first one.
 

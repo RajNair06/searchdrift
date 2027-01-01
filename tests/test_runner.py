@@ -25,6 +25,7 @@ from searchdrift.report import (
     compare_scores,
     compare_vendors,
     comparison_text,
+    content_summary,
     failures,
     ranking_stability,
     repeat_stability,
@@ -761,6 +762,39 @@ async def test_ranking_stability_between_runs_and_repeats(db):
     assert partial.pairs == 1  # the failed trial is left out, not counted as "changed"
     assert await repeat_stability(db, failed.id) == []  # one repeat: no noise to measure
     assert "normal noise" in await report_text(db, a.id)
+
+
+async def test_content_summary(db):
+    live, replay = await _live_then_replay(db, 77726)
+
+    rows = {r.vendor_id: r for r in await content_summary(db, live.id)}
+
+    tavily, exa = rows["tavily"], rows["exa"]
+    assert (tavily.responses, tavily.results, tavily.sites) == (2, 1.0, 1.0)
+    assert tavily.answer_in_text == 0.5
+    assert tavily.answer_ci95 == pytest.approx((0.0, 1.0))
+    assert tavily.usd_per_answer == pytest.approx(0.02)  # 2 calls × $0.01 / 1 answer
+    # The 500 is no response, so not in the share; but the call is paid for.
+    assert (exa.responses, exa.answer_in_text) == (1, 1.0)
+    assert exa.usd_per_answer == pytest.approx(0.02)
+    assert await content_summary(db, replay.id) == list(rows.values())
+    assert "answer in text" in await report_text(db, live.id)
+
+
+async def test_content_summary_url_questions_have_no_answer_share(db):
+    await _vendors(db, "tavily")
+    gold_set = await _gold_set(db, 77727)
+    await db.execute(
+        update(Question)
+        .where(Question.gold_set_id == gold_set.id)
+        .values(scoring_unit="urls", gold=[{"url": "https://a.example/1", "match": "exact"}])
+    )
+    run = await _source_run(db, gold_set, ["tavily"])
+
+    [row] = await content_summary(db, run.id)
+
+    assert (row.scoring_unit, row.responses, row.sites) == ("urls", 2, 1.0)
+    assert (row.answer_in_text, row.answer_ci95, row.usd_per_answer) == (None, None, None)
 
 
 async def test_replay_run_of_a_replay_serves_the_same_recordings(db):

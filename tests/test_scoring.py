@@ -8,6 +8,7 @@ import pytest
 
 from searchdrift.scoring import (
     ScoreResult,
+    answer_in_text,
     canonical_url,
     entity_text,
     mentions,
@@ -370,3 +371,31 @@ class TestRankMetrics:
         assert score.reciprocal_rank == 1 / 3  # the vendor's rank, not the deduplicated one
         assert score.chars_to_answer == 1002 + 10 + 5
         assert score.context_chars == 1002 + 10 + 5 + 7
+
+
+# ---------------------------------------------------------------------------
+# answer_in_text
+# ---------------------------------------------------------------------------
+
+
+class TestAnswerInText:
+    GOLD = [{"aliases": ["Larry Page"]}, {"aliases": ["Sergey Brin", "Brin"]}]
+
+    def test_names_may_come_from_different_results(self):
+        results = [r(1, "a.com", title="Larry Page"), r(2, "b.com", text="and Brin.")]
+        assert answer_in_text(results, self.GOLD)
+
+    def test_half_the_names_is_not_the_answer(self):
+        assert not answer_in_text([r(1, "a.com", text="Larry Page")], self.GOLD)
+
+    def test_reads_past_the_scoring_cut(self):
+        late = [r(1, "a.com", text="word " * 200 + "Larry Page, Sergey Brin")]
+        assert score_results(late, "entities", self.GOLD).recall == 0
+        assert answer_in_text(late, self.GOLD)
+
+    def test_no_name_across_two_results(self):
+        split = [r(1, "a.com", text="Larry"), r(2, "b.com", text="Page Brin")]
+        assert not answer_in_text(split, self.GOLD)
+
+    def test_no_results(self):
+        assert not answer_in_text([], self.GOLD)

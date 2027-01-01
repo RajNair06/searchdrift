@@ -15,8 +15,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from searchdrift import pipeline
 from searchdrift.report import (
+    ContentSummary,
     RankingStability,
     compare_scores,
+    content_summary,
     failures,
     ranking_stability,
     repeat_stability,
@@ -64,6 +66,7 @@ class ReportOut(BaseModel):
     run_id: uuid.UUID
     vendors: list[dict]
     failures: list[dict]
+    content: list[ContentSummary]  # by scoring unit, no total row
     repeat_stability: list[RankingStability]  # empty if the run has one repeat
 
 
@@ -73,6 +76,7 @@ async def report_view(db: AsyncSession, run_id: uuid.UUID) -> ReportOut:
         run_id=run_id,
         vendors=[asdict(r) for r in await vendor_summary(db, run_id)],
         failures=[asdict(f) for f in await failures(db, run_id)],
+        content=await content_summary(db, run_id),
         repeat_stability=await repeat_stability(db, run_id),
     )
 

@@ -270,6 +270,27 @@ a 95% confidence interval, per vendor and scoring unit (`stats.py`,
 - Computed on demand, never stored. First real pool (run `6d34bc3a`): 681
   pages, 105 match gold, 576 to label.
 
+### 4.9 What the responses contain (2027-01-01)
+
+Shown by `searchdrift run report` and as `content` in its JSON
+(`report.content_summary`). Read from the recorded responses each time, never
+stored, so any recorded run has it without a replay.
+
+| Metric | Definition |
+|---|---|
+| sites | distinct hosts in one response (`stability.distinct_sites`), mean per vendor. `www.` is ignored; subdomains count as different sites. |
+| answer in text | share of responses whose title + text, **uncut**, mention **every** gold name (`scoring.answer_in_text`). Name questions only. 95% interval over questions. |
+| $ per answer | price × (succeeded + failed calls) / responses that contain the answer |
+
+- **Why uncut, when grading cuts at 500 characters (§4.1):** grading compares
+  vendors on equal text. This asks what an LLM that reads everything could
+  find. Longer text has more chances, so the table shows its size beside it.
+- **A ceiling, not answerability.** A missing name can't be quoted; a name that
+  is present may still sit in a sentence about something else.
+- **Sites is descriptive.** Five pages of the official docs can beat five blogs.
+- **First result (run `430e78da`):** answer in text is 1.00 for all five
+  vendors. The v1 name questions can't separate them on this; v2 is for that.
+
 ## 5. Fields
 
 | Field | Type | Null? | Why it exists | Week |
@@ -344,6 +365,8 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 
 ## 10. Change log
 
+- **2027-01-01 — what the responses contain (§4.9):** sites, answer in text,
+  $ per answer. Computed from the recordings; no new columns.
 - **2026-12-29 — pooled recall (§4.8)** with human labels (`human_labels`,
   migration `e5a364141b24`).
 - **2026-12-29 — paired vendor comparison (§4.7).**

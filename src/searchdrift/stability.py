@@ -7,6 +7,8 @@ Pure functions, like scoring.py. Pages are compared by canonical_url(), so
 "http://www.a.com/#top" and "https://a.com" are the same page.
 """
 
+import re
+
 from searchdrift.scoring import canonical_url
 
 # How much each next rank counts, compared with the one above it. At 0.8, rank
@@ -18,6 +20,17 @@ RBO_P = 0.8
 def _pages(urls: list[str]) -> list[str]:
     """Canonical URLs in rank order, each page once (dict keeps the order)."""
     return list(dict.fromkeys(canonical_url(url) for url in urls))
+
+
+def distinct_sites(urls: list[str]) -> int:
+    """How many different hosts a result list draws on ("www." ignored).
+
+    Describes ONE list, needs no gold answer. Subdomains count as different
+    sites (docs.python.org, wiki.python.org): telling which hosts share an
+    owner needs the Public Suffix List, a dependency this doesn't justify.
+    """
+    # canonical_url() = host[:port] + path + "?" + query
+    return len({re.split(r"[/?]", canonical_url(url), maxsplit=1)[0] for url in urls})
 
 
 def url_overlap(a: list[str], b: list[str]) -> float:

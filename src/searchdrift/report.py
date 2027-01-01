@@ -1,12 +1,13 @@
 """Read-only summaries of a run: per-vendor scores, comparison, ranking stability.
 
-Three questions, answered from the database:
+Four questions, answered from the database:
   1. How did each vendor do on this run?        → vendor_summary(), failures()
   2. Does replaying the run give the same scores? → compare_scores()
   3. Does the vendor return the same pages?     → ranking_stability(), repeat_stability()
+  4. What is in the responses?                  → content_summary()
 
-1 and 2 are SQL over trials + scores. 3 reads the recorded responses, because
-the returned URLs are not stored in a column. Nothing here writes.
+1 and 2 are SQL over trials + scores. 3 and 4 read the recorded responses, because
+the returned URLs and texts are not stored in a column. Nothing here writes.
 Quality metrics get a 95% bootstrap confidence interval over questions
 (stats.py); drift tests come in v0.2.
 """
@@ -23,17 +24,20 @@ from sqlalchemy import Double, Integer, and_, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from searchdrift.enums import TrialStatus
+from searchdrift.enums import ScoringUnit, TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial, Vendor
-from searchdrift.stability import rbo, url_overlap
+from searchdrift.scoring import answer_in_text
+from searchdrift.stability import distinct_sites, rbo, url_overlap
 from searchdrift.stats import (
     CONFIDENCE,
     PAIRED_RESAMPLES,
     RESAMPLES,
+    bootstrap_ci,
     bootstrap_cis,
     paired_bootstrap_ci,
 )
 from searchdrift.vendors import get_adapter
+from searchdrift.vendors.types import SearchResult
 
 # The graded columns of a Score, compared by compare_scores().
 SCORE_METRICS = ("precision", "recall", "f1")
@@ -406,19 +410,106 @@ async def repeat_stability(db: AsyncSession, run_id: uuid.UUID) -> list[RankingS
     return _stability(pairs)
 
 
+@dataclass(frozen=True)
+class ContentSummary:
+    """What one vendor's responses contain, for one scoring unit (Score.md §4.9)."""
+
+    vendor_id: str
+    scoring_unit: str
+    responses: int  # succeeded trials
+    results: float  # mean results per response: the most `sites` can be
+    sites: float  # mean distinct hosts per response. Descriptive: more isn't always better
+    # Share of responses whose full text mentions EVERY gold name.
+    # None for URL questions: their gold is a page, not something to read.
+    answer_in_text: float | None
+    answer_ci95: tuple[float, float] | None
+    # List price of all finished calls / responses that contain the answer.
+    # Failed calls count as paid, like usd_per_hit.
+    usd_per_answer: float | None
+
+
+async def content_summary(db: AsyncSession, run_id: uuid.UUID) -> list[ContentSummary]:
+    """One row per (vendor, scoring unit), read from the recorded responses.
+
+    Nothing is stored: any recorded run has these numbers, however old,
+    without a replay.
+    """
+    questions = {
+        q_id: (key, unit, gold)
+        for q_id, key, unit, gold in await db.execute(
+            select(Question.id, Question.key, Question.scoring_unit, Question.gold).where(
+                Question.id.in_(select(Trial.question_id).where(Trial.run_id == run_id))
+            )
+        )
+    }
+    responses = defaultdict(lambda: defaultdict(list))  # [(vendor, unit)][question id]
+    for (q_id, vendor_id, _), results in (await _results(db, run_id)).items():
+        responses[vendor_id, questions[q_id][1]][q_id].append(results)
+
+    paid = {  # (vendor, unit) -> (finished calls, price of one)
+        (vendor_id, unit): (calls, usd)
+        for vendor_id, unit, calls, usd in await db.execute(
+            select(Trial.vendor_id, Question.scoring_unit, func.count(), Vendor.usd_per_call)
+            .join(Question, Question.id == Trial.question_id)
+            .join(Vendor, Vendor.id == Trial.vendor_id)
+            .where(
+                Trial.run_id == run_id,
+                Trial.status.in_([TrialStatus.SUCCEEDED, TrialStatus.FAILED]),
+            )
+            .group_by(Trial.vendor_id, Question.scoring_unit, Vendor.usd_per_call)
+        )
+    }
+
+    out = []
+    for (vendor_id, unit), by_question in sorted(responses.items()):
+        lists = [results for repeats in by_question.values() for results in repeats]
+        share = interval = usd_per_answer = None
+        if unit == ScoringUnit.ENTITIES:
+            # Key order: the bootstrap draws positions (see _metric_values).
+            found = [
+                [float(answer_in_text(results, questions[q_id][2])) for results in repeats]
+                for q_id, repeats in sorted(
+                    by_question.items(), key=lambda item: questions[item[0]][0]
+                )
+            ]
+            share, interval = fmean(v for vs in found for v in vs), bootstrap_ci(found)
+            calls, usd = paid[vendor_id, unit]
+            answers = sum(map(sum, found))
+            if usd is not None and answers:
+                usd_per_answer = float(usd) * calls / answers
+        out.append(
+            ContentSummary(
+                vendor_id=vendor_id,
+                scoring_unit=unit,
+                responses=len(lists),
+                results=fmean(len(results) for results in lists),
+                sites=fmean(distinct_sites([r.url for r in results]) for results in lists),
+                answer_in_text=share,
+                answer_ci95=interval,
+                usd_per_answer=usd_per_answer,
+            )
+        )
+    return out
+
+
 async def _result_urls(
     db: AsyncSession, run_id: uuid.UUID
 ) -> dict[tuple[uuid.UUID, str, int], list[str]]:
     """{(question, vendor, repeat): result URLs in rank order}, succeeded trials only."""
+    return {key: [r.url for r in results] for key, results in (await _results(db, run_id)).items()}
+
+
+async def _results(
+    db: AsyncSession, run_id: uuid.UUID
+) -> dict[tuple[uuid.UUID, str, int], list[SearchResult]]:
+    """{(question, vendor, repeat): parsed results}, succeeded trials only."""
     rows = await db.execute(
         select(Trial.question_id, Trial.vendor_id, Trial.repeat_index, Cassette.response_body)
         .join(Cassette, Cassette.id == Trial.cassette_id)
         .where(Trial.run_id == run_id, Trial.status == TrialStatus.SUCCEEDED)
     )
     return {
-        (question_id, vendor_id, repeat): [
-            r.url for r in get_adapter(vendor_id).parse_response(json.loads(body))
-        ]
+        (question_id, vendor_id, repeat): get_adapter(vendor_id).parse_response(json.loads(body))
         for question_id, vendor_id, repeat, body in rows
     }
 
@@ -464,6 +555,30 @@ def stability_text(rows: list[RankingStability], title: str) -> str:
     return "\n".join(lines)
 
 
+def content_text(rows: list[ContentSummary], summary: list[VendorSummary]) -> str:
+    """The response-content table, or "" if no trial succeeded."""
+    if not rows:
+        return ""
+    # Size next to the share: a longer text has more chances to hold the answer.
+    chars = {(r.vendor_id, r.scoring_unit): r.context_chars for r in summary}
+    lines = [
+        "What the responses contain (full text, no cut):",
+        f"{'vendor':<10} {'unit':<9} {'results':>7} {'sites':>6} "
+        f"{'answer in text':>14} {'95% CI':>10} {'~tokens':>8} {'$/answer':>10}",
+    ]
+    for r in rows:
+        usd = "-" if r.usd_per_answer is None else f"{r.usd_per_answer:.4f}"
+        lines.append(
+            f"{r.vendor_id:<10} {r.scoring_unit:<9} {r.results:>7.1f} {r.sites:>6.1f} "
+            f"{_num(r.answer_in_text):>14} {_ci(r.answer_ci95):>10} "
+            f"{_tokens(chars.get((r.vendor_id, r.scoring_unit))):>8} {usd:>10}"
+        )
+    lines.append(
+        "answer in text = every gold name appears: the most an LLM could answer, not what it will."
+    )
+    return "\n".join(lines)
+
+
 async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
     """The per-vendor tables + failure lines of a run, as printable text."""
     summary = await vendor_summary(db, run_id)
@@ -505,6 +620,9 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID) -> str:
             f"{r.vendor_id:<10} {r.scoring_unit or 'ALL':<9} {ok:>6} {p50:>7} {p95:>7} "
             f"{_tokens(r.context_chars):>8} {_tokens(r.chars_to_answer):>10} {usd:>10}"
         )
+    content = content_text(await content_summary(db, run_id), summary)
+    if content:
+        lines += ["", content]
     noise = stability_text(
         await repeat_stability(db, run_id), "Same pages between repeats (normal noise):"
     )
