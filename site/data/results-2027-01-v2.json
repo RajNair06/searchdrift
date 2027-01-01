@@ -1,0 +1,3311 @@
+{
+  "name": "SearchDrift results: five search APIs on gold set v2",
+  "published": "2027-01-01",
+  "license": "MIT",
+  "source": "https://github.com/RajNair06/searchdrift/blob/main/docs/results/2027-01-v2.md",
+  "setup": {
+    "gold_set": {
+      "version": 2,
+      "questions": 180,
+      "originals": 120,
+      "rephrasings": 60,
+      "content_hash": "1d84971bb61bfa1c2888637e1677d13616321103ce3c7cc0bc81b4a38af6644f",
+      "file": "https://github.com/RajNair06/searchdrift/blob/main/goldsets/v2.yaml"
+    },
+    "live_run": {
+      "id": "400b28cf-18ef-41f9-aa8e-10e511d20438",
+      "date": "2027-01-01",
+      "vendors": 5,
+      "repeats": 1,
+      "k": 5,
+      "trials": 900,
+      "code_version": "527d99e5bcf92db42f6fed064f964252a1497014-dirty"
+    },
+    "graded_by_replay": {
+      "id": "25a77a32-650a-497e-91cd-8fc6ac6d7fd1",
+      "date": "2027-01-01",
+      "identical": 900
+    },
+    "grading": "deterministic rules, no LLM judge; title + first 500 characters",
+    "main_metric": "hit_at_5, written down before the run (docs/plan.md)",
+    "intervals": "95% percentile bootstrap over questions, 2000 resamples",
+    "pairwise": "paired bootstrap of per-question difference. Bonferroni within each metric: over 10 pairs (slice all) or 10 pairs x 3 intents (one intent), not across metrics",
+    "exploratory": [
+      "first_right_rank_full_text and everything derived from it",
+      "all_conditions_in_one_result",
+      "sites_with_answer",
+      "wording:keywords and wording:questions"
+    ],
+    "exploratory_note": "chosen after seeing this run: clues, not findings"
+  },
+  "scores": [
+    {
+      "vendor": "ateve",
+      "metric": "precision",
+      "slice": "all",
+      "value": 0.7825,
+      "ci_low": 0.7308,
+      "ci_high": 0.8333
+    },
+    {
+      "vendor": "ateve",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.975,
+      "ci_low": 0.9417,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.8413,
+      "ci_low": 0.7985,
+      "ci_high": 0.8822
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.8833,
+      "ci_low": 0.825,
+      "ci_high": 0.9333
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_3",
+      "slice": "all",
+      "value": 0.95,
+      "ci_low": 0.9083,
+      "ci_high": 0.9833
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.975,
+      "ci_low": 0.9417,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.9215,
+      "ci_low": 0.8805,
+      "ci_high": 0.9604
+    },
+    {
+      "vendor": "ateve",
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "value": 0.9351,
+      "ci_low": 0.8981,
+      "ci_high": 0.9677
+    },
+    {
+      "vendor": "exa",
+      "metric": "precision",
+      "slice": "all",
+      "value": 0.915,
+      "ci_low": 0.8883,
+      "ci_high": 0.94
+    },
+    {
+      "vendor": "exa",
+      "metric": "recall",
+      "slice": "all",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.948,
+      "ci_low": 0.9297,
+      "ci_high": 0.964
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.8917,
+      "ci_low": 0.8333,
+      "ci_high": 0.9417
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_3",
+      "slice": "all",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.9417,
+      "ci_low": 0.9097,
+      "ci_high": 0.9694
+    },
+    {
+      "vendor": "exa",
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "value": 0.9567,
+      "ci_low": 0.933,
+      "ci_high": 0.9774
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "precision",
+      "slice": "all",
+      "value": 0.7583,
+      "ci_low": 0.7083,
+      "ci_high": 0.8083
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.9667,
+      "ci_low": 0.9333,
+      "ci_high": 0.9917
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.821,
+      "ci_low": 0.7757,
+      "ci_high": 0.8647
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.7417,
+      "ci_low": 0.6583,
+      "ci_high": 0.8167
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_3",
+      "slice": "all",
+      "value": 0.925,
+      "ci_low": 0.875,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.9667,
+      "ci_low": 0.9333,
+      "ci_high": 0.9917
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.8342,
+      "ci_low": 0.7792,
+      "ci_high": 0.884
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "value": 0.8676,
+      "ci_low": 0.8217,
+      "ci_high": 0.9089
+    },
+    {
+      "vendor": "serper",
+      "metric": "precision",
+      "slice": "all",
+      "value": 0.7383,
+      "ci_low": 0.6767,
+      "ci_high": 0.7967
+    },
+    {
+      "vendor": "serper",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.925,
+      "ci_low": 0.875,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "serper",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.7916,
+      "ci_low": 0.7364,
+      "ci_high": 0.8443
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.8,
+      "ci_low": 0.725,
+      "ci_high": 0.8667
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_3",
+      "slice": "all",
+      "value": 0.875,
+      "ci_low": 0.8167,
+      "ci_high": 0.9333
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.925,
+      "ci_low": 0.875,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "serper",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.8446,
+      "ci_low": 0.7836,
+      "ci_high": 0.901
+    },
+    {
+      "vendor": "serper",
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "value": 0.8645,
+      "ci_low": 0.8083,
+      "ci_high": 0.9163
+    },
+    {
+      "vendor": "tavily",
+      "metric": "precision",
+      "slice": "all",
+      "value": 0.8617,
+      "ci_low": 0.82,
+      "ci_high": 0.9
+    },
+    {
+      "vendor": "tavily",
+      "metric": "recall",
+      "slice": "all",
+      "value": 0.975,
+      "ci_low": 0.9417,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "f1",
+      "slice": "all",
+      "value": 0.9024,
+      "ci_low": 0.8657,
+      "ci_high": 0.935
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "all",
+      "value": 0.9,
+      "ci_low": 0.8417,
+      "ci_high": 0.95
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_3",
+      "slice": "all",
+      "value": 0.9667,
+      "ci_low": 0.9333,
+      "ci_high": 0.9917
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "all",
+      "value": 0.975,
+      "ci_low": 0.9417,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "mrr",
+      "slice": "all",
+      "value": 0.9354,
+      "ci_low": 0.8979,
+      "ci_high": 0.9708
+    },
+    {
+      "vendor": "tavily",
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "value": 0.9457,
+      "ci_low": 0.9112,
+      "ci_high": 0.9763
+    },
+    {
+      "vendor": "ateve",
+      "metric": "precision",
+      "slice": "constraints",
+      "value": 0.955,
+      "ci_low": 0.915,
+      "ci_high": 0.985
+    },
+    {
+      "vendor": "ateve",
+      "metric": "recall",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "f1",
+      "slice": "constraints",
+      "value": 0.9729,
+      "ci_low": 0.9493,
+      "ci_high": 0.9917
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_3",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "mrr",
+      "slice": "constraints",
+      "value": 0.9875,
+      "ci_low": 0.9625,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "ndcg_at_5",
+      "slice": "constraints",
+      "value": 0.9908,
+      "ci_low": 0.9723,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "precision",
+      "slice": "constraints",
+      "value": 0.985,
+      "ci_low": 0.965,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "recall",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "f1",
+      "slice": "constraints",
+      "value": 0.9917,
+      "ci_low": 0.9806,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_3",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "mrr",
+      "slice": "constraints",
+      "value": 0.9875,
+      "ci_low": 0.9625,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "ndcg_at_5",
+      "slice": "constraints",
+      "value": 0.9908,
+      "ci_low": 0.9723,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "precision",
+      "slice": "constraints",
+      "value": 0.905,
+      "ci_low": 0.84,
+      "ci_high": 0.96
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "recall",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "f1",
+      "slice": "constraints",
+      "value": 0.9387,
+      "ci_low": 0.8958,
+      "ci_high": 0.9747
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "value": 0.925,
+      "ci_low": 0.825,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_3",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "mrr",
+      "slice": "constraints",
+      "value": 0.9625,
+      "ci_low": 0.9125,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "ndcg_at_5",
+      "slice": "constraints",
+      "value": 0.9723,
+      "ci_low": 0.9354,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "precision",
+      "slice": "constraints",
+      "value": 0.945,
+      "ci_low": 0.89,
+      "ci_high": 0.99
+    },
+    {
+      "vendor": "serper",
+      "metric": "recall",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "f1",
+      "slice": "constraints",
+      "value": 0.9623,
+      "ci_low": 0.9222,
+      "ci_high": 0.9944
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_3",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "mrr",
+      "slice": "constraints",
+      "value": 0.9833,
+      "ci_low": 0.95,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "ndcg_at_5",
+      "slice": "constraints",
+      "value": 0.9875,
+      "ci_low": 0.9625,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "precision",
+      "slice": "constraints",
+      "value": 0.98,
+      "ci_low": 0.955,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "recall",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "f1",
+      "slice": "constraints",
+      "value": 0.9882,
+      "ci_low": 0.9729,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_3",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "mrr",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "ndcg_at_5",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "precision",
+      "slice": "discovery",
+      "value": 0.83,
+      "ci_low": 0.755,
+      "ci_high": 0.895
+    },
+    {
+      "vendor": "ateve",
+      "metric": "recall",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "f1",
+      "slice": "discovery",
+      "value": 0.8867,
+      "ci_low": 0.8297,
+      "ci_high": 0.9341
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "value": 0.9,
+      "ci_low": 0.8,
+      "ci_high": 0.975
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_3",
+      "slice": "discovery",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "mrr",
+      "slice": "discovery",
+      "value": 0.9396,
+      "ci_low": 0.8791,
+      "ci_high": 0.9875
+    },
+    {
+      "vendor": "ateve",
+      "metric": "ndcg_at_5",
+      "slice": "discovery",
+      "value": 0.9548,
+      "ci_low": 0.9096,
+      "ci_high": 0.9908
+    },
+    {
+      "vendor": "exa",
+      "metric": "precision",
+      "slice": "discovery",
+      "value": 0.9,
+      "ci_low": 0.845,
+      "ci_high": 0.95
+    },
+    {
+      "vendor": "exa",
+      "metric": "recall",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "f1",
+      "slice": "discovery",
+      "value": 0.9361,
+      "ci_low": 0.8938,
+      "ci_high": 0.9708
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "value": 0.95,
+      "ci_low": 0.875,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_3",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "mrr",
+      "slice": "discovery",
+      "value": 0.9708,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "ndcg_at_5",
+      "slice": "discovery",
+      "value": 0.9783,
+      "ci_low": 0.944,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "precision",
+      "slice": "discovery",
+      "value": 0.875,
+      "ci_low": 0.825,
+      "ci_high": 0.925
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "recall",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "f1",
+      "slice": "discovery",
+      "value": 0.9247,
+      "ci_low": 0.8929,
+      "ci_high": 0.9563
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "value": 0.95,
+      "ci_low": 0.875,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_3",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "mrr",
+      "slice": "discovery",
+      "value": 0.975,
+      "ci_low": 0.9375,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "ndcg_at_5",
+      "slice": "discovery",
+      "value": 0.9815,
+      "ci_low": 0.9539,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "precision",
+      "slice": "discovery",
+      "value": 0.745,
+      "ci_low": 0.635,
+      "ci_high": 0.845
+    },
+    {
+      "vendor": "serper",
+      "metric": "recall",
+      "slice": "discovery",
+      "value": 0.925,
+      "ci_low": 0.85,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "f1",
+      "slice": "discovery",
+      "value": 0.7953,
+      "ci_low": 0.6981,
+      "ci_high": 0.8816
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "value": 0.9,
+      "ci_low": 0.8,
+      "ci_high": 0.975
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_3",
+      "slice": "discovery",
+      "value": 0.9,
+      "ci_low": 0.8,
+      "ci_high": 0.975
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "value": 0.925,
+      "ci_low": 0.85,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "mrr",
+      "slice": "discovery",
+      "value": 0.9062,
+      "ci_low": 0.8125,
+      "ci_high": 0.9812
+    },
+    {
+      "vendor": "serper",
+      "metric": "ndcg_at_5",
+      "slice": "discovery",
+      "value": 0.9108,
+      "ci_low": 0.8215,
+      "ci_high": 0.9858
+    },
+    {
+      "vendor": "tavily",
+      "metric": "precision",
+      "slice": "discovery",
+      "value": 0.85,
+      "ci_low": 0.77,
+      "ci_high": 0.915
+    },
+    {
+      "vendor": "tavily",
+      "metric": "recall",
+      "slice": "discovery",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "f1",
+      "slice": "discovery",
+      "value": 0.8948,
+      "ci_low": 0.8243,
+      "ci_high": 0.9472
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "value": 0.95,
+      "ci_low": 0.875,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_3",
+      "slice": "discovery",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "mrr",
+      "slice": "discovery",
+      "value": 0.9625,
+      "ci_low": 0.9,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "ndcg_at_5",
+      "slice": "discovery",
+      "value": 0.9658,
+      "ci_low": 0.9039,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "precision",
+      "slice": "technical",
+      "value": 0.5625,
+      "ci_low": 0.4674,
+      "ci_high": 0.66
+    },
+    {
+      "vendor": "ateve",
+      "metric": "recall",
+      "slice": "technical",
+      "value": 0.925,
+      "ci_low": 0.825,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "f1",
+      "slice": "technical",
+      "value": 0.6643,
+      "ci_low": 0.57,
+      "ci_high": 0.7509
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "value": 0.775,
+      "ci_low": 0.625,
+      "ci_high": 0.9
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_3",
+      "slice": "technical",
+      "value": 0.875,
+      "ci_low": 0.75,
+      "ci_high": 0.975
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "value": 0.925,
+      "ci_low": 0.825,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "mrr",
+      "slice": "technical",
+      "value": 0.8375,
+      "ci_low": 0.725,
+      "ci_high": 0.9313
+    },
+    {
+      "vendor": "ateve",
+      "metric": "ndcg_at_5",
+      "slice": "technical",
+      "value": 0.8596,
+      "ci_low": 0.7585,
+      "ci_high": 0.9423
+    },
+    {
+      "vendor": "exa",
+      "metric": "precision",
+      "slice": "technical",
+      "value": 0.86,
+      "ci_low": 0.81,
+      "ci_high": 0.905
+    },
+    {
+      "vendor": "exa",
+      "metric": "recall",
+      "slice": "technical",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "f1",
+      "slice": "technical",
+      "value": 0.9164,
+      "ci_low": 0.8845,
+      "ci_high": 0.9458
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "value": 0.75,
+      "ci_low": 0.625,
+      "ci_high": 0.875
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_3",
+      "slice": "technical",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "mrr",
+      "slice": "technical",
+      "value": 0.8667,
+      "ci_low": 0.7917,
+      "ci_high": 0.9375
+    },
+    {
+      "vendor": "exa",
+      "metric": "ndcg_at_5",
+      "slice": "technical",
+      "value": 0.9012,
+      "ci_low": 0.8458,
+      "ci_high": 0.9533
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "precision",
+      "slice": "technical",
+      "value": 0.495,
+      "ci_low": 0.395,
+      "ci_high": 0.5901
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "recall",
+      "slice": "technical",
+      "value": 0.9,
+      "ci_low": 0.8,
+      "ci_high": 0.975
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "f1",
+      "slice": "technical",
+      "value": 0.5996,
+      "ci_low": 0.5,
+      "ci_high": 0.6928
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "value": 0.35,
+      "ci_low": 0.2,
+      "ci_high": 0.5
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_3",
+      "slice": "technical",
+      "value": 0.775,
+      "ci_low": 0.625,
+      "ci_high": 0.9
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "value": 0.9,
+      "ci_low": 0.8,
+      "ci_high": 0.975
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "mrr",
+      "slice": "technical",
+      "value": 0.565,
+      "ci_low": 0.4567,
+      "ci_high": 0.6704
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "ndcg_at_5",
+      "slice": "technical",
+      "value": 0.6491,
+      "ci_low": 0.549,
+      "ci_high": 0.7413
+    },
+    {
+      "vendor": "serper",
+      "metric": "precision",
+      "slice": "technical",
+      "value": 0.525,
+      "ci_low": 0.42,
+      "ci_high": 0.625
+    },
+    {
+      "vendor": "serper",
+      "metric": "recall",
+      "slice": "technical",
+      "value": 0.85,
+      "ci_low": 0.725,
+      "ci_high": 0.95
+    },
+    {
+      "vendor": "serper",
+      "metric": "f1",
+      "slice": "technical",
+      "value": 0.6172,
+      "ci_low": 0.5098,
+      "ci_high": 0.7188
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "value": 0.525,
+      "ci_low": 0.375,
+      "ci_high": 0.675
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_3",
+      "slice": "technical",
+      "value": 0.725,
+      "ci_low": 0.6,
+      "ci_high": 0.85
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "value": 0.85,
+      "ci_low": 0.725,
+      "ci_high": 0.95
+    },
+    {
+      "vendor": "serper",
+      "metric": "mrr",
+      "slice": "technical",
+      "value": 0.6442,
+      "ci_low": 0.5171,
+      "ci_high": 0.7717
+    },
+    {
+      "vendor": "serper",
+      "metric": "ndcg_at_5",
+      "slice": "technical",
+      "value": 0.6952,
+      "ci_low": 0.5777,
+      "ci_high": 0.8091
+    },
+    {
+      "vendor": "tavily",
+      "metric": "precision",
+      "slice": "technical",
+      "value": 0.755,
+      "ci_low": 0.67,
+      "ci_high": 0.83
+    },
+    {
+      "vendor": "tavily",
+      "metric": "recall",
+      "slice": "technical",
+      "value": 0.95,
+      "ci_low": 0.875,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "f1",
+      "slice": "technical",
+      "value": 0.8241,
+      "ci_low": 0.7441,
+      "ci_high": 0.8914
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "value": 0.75,
+      "ci_low": 0.6,
+      "ci_high": 0.875
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_3",
+      "slice": "technical",
+      "value": 0.925,
+      "ci_low": 0.85,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "value": 0.95,
+      "ci_low": 0.875,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "mrr",
+      "slice": "technical",
+      "value": 0.8438,
+      "ci_low": 0.75,
+      "ci_high": 0.925
+    },
+    {
+      "vendor": "tavily",
+      "metric": "ndcg_at_5",
+      "slice": "technical",
+      "value": 0.8712,
+      "ci_low": 0.7869,
+      "ci_high": 0.9446
+    },
+    {
+      "vendor": "ateve",
+      "metric": "answer_in_text",
+      "slice": "all",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "constraint_coverage",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "all_conditions_in_one_result",
+      "slice": "constraints",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "answer_in_text",
+      "slice": "all",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "constraint_coverage",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "all_conditions_in_one_result",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "answer_in_text",
+      "slice": "all",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "constraint_coverage",
+      "slice": "constraints",
+      "value": 0.9917,
+      "ci_low": 0.975,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "all_conditions_in_one_result",
+      "slice": "constraints",
+      "value": 0.975,
+      "ci_low": 0.925,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "answer_in_text",
+      "slice": "all",
+      "value": 0.925,
+      "ci_low": 0.875,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "serper",
+      "metric": "constraint_coverage",
+      "slice": "constraints",
+      "value": 0.9625,
+      "ci_low": 0.925,
+      "ci_high": 0.9917
+    },
+    {
+      "vendor": "serper",
+      "metric": "all_conditions_in_one_result",
+      "slice": "constraints",
+      "value": 0.7,
+      "ci_low": 0.55,
+      "ci_high": 0.85
+    },
+    {
+      "vendor": "tavily",
+      "metric": "answer_in_text",
+      "slice": "all",
+      "value": 0.9833,
+      "ci_low": 0.9583,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "constraint_coverage",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "all_conditions_in_one_result",
+      "slice": "constraints",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "wording:original",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "wording:keywords",
+      "value": 0.9333,
+      "ci_low": 0.8333,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "wording:questions",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "ateve",
+      "metric": "hit_at_5",
+      "slice": "wording:every_wording",
+      "value": 0.9333,
+      "ci_low": 0.8333,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "wording:original",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "wording:keywords",
+      "value": 0.9667,
+      "ci_low": 0.9,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "wording:questions",
+      "value": 0.9667,
+      "ci_low": 0.9,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "exa",
+      "metric": "hit_at_5",
+      "slice": "wording:every_wording",
+      "value": 0.9333,
+      "ci_low": 0.8333,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "wording:original",
+      "value": 0.9667,
+      "ci_low": 0.9,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "wording:keywords",
+      "value": 0.8667,
+      "ci_low": 0.7333,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "wording:questions",
+      "value": 0.9333,
+      "ci_low": 0.8333,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "firecrawl",
+      "metric": "hit_at_5",
+      "slice": "wording:every_wording",
+      "value": 0.8667,
+      "ci_low": 0.7333,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "wording:original",
+      "value": 0.9667,
+      "ci_low": 0.9,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "wording:keywords",
+      "value": 0.9,
+      "ci_low": 0.7992,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "wording:questions",
+      "value": 0.8667,
+      "ci_low": 0.7333,
+      "ci_high": 0.9667
+    },
+    {
+      "vendor": "serper",
+      "metric": "hit_at_5",
+      "slice": "wording:every_wording",
+      "value": 0.8333,
+      "ci_low": 0.7,
+      "ci_high": 0.9333
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "wording:original",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "wording:keywords",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "wording:questions",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    },
+    {
+      "vendor": "tavily",
+      "metric": "hit_at_5",
+      "slice": "wording:every_wording",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0
+    }
+  ],
+  "operations": [
+    {
+      "vendor": "ateve",
+      "latency_p50_s": 1.9435,
+      "latency_p95_s": 3.2037,
+      "approx_tokens_per_response": 3617,
+      "usd_per_hit": 0.0051,
+      "usd_per_answer": 0.005,
+      "sites_per_response": 4.7333,
+      "sites_with_answer": 4.3417
+    },
+    {
+      "vendor": "exa",
+      "latency_p50_s": 0.496,
+      "latency_p95_s": 0.7956,
+      "approx_tokens_per_response": 1950,
+      "usd_per_hit": 0.007,
+      "usd_per_answer": 0.007,
+      "sites_per_response": 4.2917,
+      "sites_with_answer": 4.2083
+    },
+    {
+      "vendor": "firecrawl",
+      "latency_p50_s": 1.0965,
+      "latency_p95_s": 1.6391,
+      "approx_tokens_per_response": 3635,
+      "usd_per_hit": 0.0111,
+      "usd_per_answer": 0.0107,
+      "sites_per_response": 4.2833,
+      "sites_with_answer": 3.9833
+    },
+    {
+      "vendor": "serper",
+      "latency_p50_s": 1.12,
+      "latency_p95_s": 1.6904,
+      "approx_tokens_per_response": 235,
+      "usd_per_hit": 0.0011,
+      "usd_per_answer": 0.0011,
+      "sites_per_response": 4.8,
+      "sites_with_answer": 3.5833
+    },
+    {
+      "vendor": "tavily",
+      "latency_p50_s": 1.397,
+      "latency_p95_s": 1.7574,
+      "approx_tokens_per_response": 1187,
+      "usd_per_hit": 0.0082,
+      "usd_per_answer": 0.0081,
+      "sites_per_response": 4.825,
+      "sites_with_answer": 4.3417
+    }
+  ],
+  "text_cut": [
+    {
+      "intent": "constraints",
+      "vendor": "ateve",
+      "hit_at_1": 0.975,
+      "hit_at_1_full_text": 0.975,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "constraints",
+      "vendor": "exa",
+      "hit_at_1": 0.975,
+      "hit_at_1_full_text": 1.0,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "constraints",
+      "vendor": "firecrawl",
+      "hit_at_1": 0.925,
+      "hit_at_1_full_text": 1.0,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "constraints",
+      "vendor": "serper",
+      "hit_at_1": 0.975,
+      "hit_at_1_full_text": 0.975,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "constraints",
+      "vendor": "tavily",
+      "hit_at_1": 1.0,
+      "hit_at_1_full_text": 1.0,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "discovery",
+      "vendor": "ateve",
+      "hit_at_1": 0.9,
+      "hit_at_1_full_text": 0.95,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "discovery",
+      "vendor": "exa",
+      "hit_at_1": 0.95,
+      "hit_at_1_full_text": 1.0,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "discovery",
+      "vendor": "firecrawl",
+      "hit_at_1": 0.95,
+      "hit_at_1_full_text": 1.0,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "discovery",
+      "vendor": "serper",
+      "hit_at_1": 0.9,
+      "hit_at_1_full_text": 0.9,
+      "hit_at_5_full_text": 0.925
+    },
+    {
+      "intent": "discovery",
+      "vendor": "tavily",
+      "hit_at_1": 0.95,
+      "hit_at_1_full_text": 0.95,
+      "hit_at_5_full_text": 0.975
+    },
+    {
+      "intent": "technical",
+      "vendor": "ateve",
+      "hit_at_1": 0.775,
+      "hit_at_1_full_text": 0.9,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "technical",
+      "vendor": "exa",
+      "hit_at_1": 0.75,
+      "hit_at_1_full_text": 1.0,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "technical",
+      "vendor": "firecrawl",
+      "hit_at_1": 0.35,
+      "hit_at_1_full_text": 0.8,
+      "hit_at_5_full_text": 1.0
+    },
+    {
+      "intent": "technical",
+      "vendor": "serper",
+      "hit_at_1": 0.525,
+      "hit_at_1_full_text": 0.525,
+      "hit_at_5_full_text": 0.85
+    },
+    {
+      "intent": "technical",
+      "vendor": "tavily",
+      "hit_at_1": 0.75,
+      "hit_at_1_full_text": 0.875,
+      "hit_at_5_full_text": 0.975
+    }
+  ],
+  "phrasing_overlap": {
+    "ateve": 0.2048,
+    "exa": 0.2694,
+    "firecrawl": 0.2341,
+    "serper": 0.2084,
+    "tavily": 0.2353
+  },
+  "pairwise": [
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.1767,
+      "ci_low": 0.1,
+      "ci_high": 0.2583,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.1567,
+      "ci_low": 0.085,
+      "ci_high": 0.2317,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.1325,
+      "ci_low": 0.065,
+      "ci_high": 0.2,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.1233,
+      "ci_low": 0.055,
+      "ci_high": 0.2,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.1033,
+      "ci_low": 0.0317,
+      "ci_high": 0.1733,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.0792,
+      "ci_low": 0.0167,
+      "ci_high": 0.1417,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0533,
+      "ci_low": -0.005,
+      "ci_high": 0.12,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0442,
+      "ci_low": -0.0167,
+      "ci_high": 0.1083,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0242,
+      "ci_low": -0.0367,
+      "ci_high": 0.0833,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "precision",
+      "slice": "all",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.02,
+      "ci_low": -0.055,
+      "ci_high": 0.1033,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": 0.0167,
+      "ci_high": 0.15,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.0167,
+      "ci_high": 0.125,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.025,
+      "ci_high": 0.125,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.0417,
+      "ci_low": -0.0334,
+      "ci_high": 0.125,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.0333,
+      "ci_low": 0.0,
+      "ci_high": 0.0833,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.075,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.075,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0083,
+      "ci_low": -0.0417,
+      "ci_high": 0.0667,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.0083,
+      "ci_low": -0.0417,
+      "ci_high": 0.0667,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "recall",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": -0.05,
+      "ci_high": 0.05,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.1564,
+      "ci_low": 0.0877,
+      "ci_high": 0.2317,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.1271,
+      "ci_low": 0.0678,
+      "ci_high": 0.1896,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.1108,
+      "ci_low": 0.0474,
+      "ci_high": 0.1817,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.1067,
+      "ci_low": 0.0524,
+      "ci_high": 0.1651,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.0814,
+      "ci_low": 0.0172,
+      "ci_high": 0.1425,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.0611,
+      "ci_low": 0.0085,
+      "ci_high": 0.1184,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0497,
+      "ci_low": -0.0074,
+      "ci_high": 0.1123,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0457,
+      "ci_low": -0.0011,
+      "ci_high": 0.1041,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.0294,
+      "ci_low": -0.0397,
+      "ci_high": 0.1064,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "f1",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0203,
+      "ci_low": -0.0304,
+      "ci_high": 0.0709,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.1583,
+      "ci_low": 0.05,
+      "ci_high": 0.2667,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.15,
+      "ci_low": 0.0417,
+      "ci_high": 0.2667,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.1417,
+      "ci_low": 0.025,
+      "ci_high": 0.2667,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.1,
+      "ci_low": -0.0,
+      "ci_high": 0.2083,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.0917,
+      "ci_low": -0.0167,
+      "ci_high": 0.2083,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0833,
+      "ci_low": -0.0167,
+      "ci_high": 0.1917,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "serper",
+      "worse": "firecrawl",
+      "difference": 0.0583,
+      "ci_low": -0.0667,
+      "ci_high": 0.175,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.0167,
+      "ci_low": -0.0833,
+      "ci_high": 0.1167,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.0083,
+      "ci_low": -0.0917,
+      "ci_high": 0.1083,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "exa",
+      "difference": 0.0083,
+      "ci_low": -0.0917,
+      "ci_high": 0.1167,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.125,
+      "ci_low": 0.05,
+      "ci_high": 0.2167,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.0917,
+      "ci_low": 0.0,
+      "ci_high": 0.1917,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": -0.0083,
+      "ci_high": 0.1667,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.075,
+      "ci_low": 0.0167,
+      "ci_high": 0.15,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.05,
+      "ci_low": 0.0,
+      "ci_high": 0.1167,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.05,
+      "ci_high": 0.15,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.0417,
+      "ci_low": -0.025,
+      "ci_high": 0.1167,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0333,
+      "ci_low": 0.0,
+      "ci_high": 0.0917,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.025,
+      "ci_low": -0.0417,
+      "ci_high": 0.1,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_3",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.0167,
+      "ci_low": -0.05,
+      "ci_high": 0.0833,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": 0.0167,
+      "ci_high": 0.15,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.0167,
+      "ci_high": 0.125,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.025,
+      "ci_high": 0.125,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.0417,
+      "ci_low": -0.0334,
+      "ci_high": 0.125,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.0333,
+      "ci_low": 0.0,
+      "ci_high": 0.0833,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.075,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.075,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0083,
+      "ci_low": -0.0417,
+      "ci_high": 0.0667,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.0083,
+      "ci_low": -0.0417,
+      "ci_high": 0.0667,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": -0.05,
+      "ci_high": 0.05,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.1075,
+      "ci_low": 0.0421,
+      "ci_high": 0.1793,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.1013,
+      "ci_low": 0.0322,
+      "ci_high": 0.1722,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.0971,
+      "ci_low": 0.0181,
+      "ci_high": 0.1854,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.0908,
+      "ci_low": 0.0085,
+      "ci_high": 0.1821,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0874,
+      "ci_low": 0.0128,
+      "ci_high": 0.1633,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0769,
+      "ci_low": -0.0001,
+      "ci_high": 0.1614,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.0201,
+      "ci_low": -0.0382,
+      "ci_high": 0.0819,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.0139,
+      "ci_low": -0.0549,
+      "ci_high": 0.0826,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "serper",
+      "worse": "firecrawl",
+      "difference": 0.0104,
+      "ci_low": -0.0794,
+      "ci_high": 0.0971,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "mrr",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0062,
+      "ci_low": -0.059,
+      "ci_high": 0.075,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.0923,
+      "ci_low": 0.0215,
+      "ci_high": 0.1728,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.0891,
+      "ci_low": 0.0345,
+      "ci_high": 0.1502,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.0812,
+      "ci_low": 0.0044,
+      "ci_high": 0.1649,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.078,
+      "ci_low": 0.0187,
+      "ci_high": 0.1371,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0706,
+      "ci_low": 0.0014,
+      "ci_high": 0.146,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0674,
+      "ci_low": 0.0046,
+      "ci_high": 0.1307,
+      "confidence": 0.995,
+      "verdict": "better"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.0217,
+      "ci_low": -0.0259,
+      "ci_high": 0.0746,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0111,
+      "ci_low": -0.0424,
+      "ci_high": 0.0712,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.0106,
+      "ci_low": -0.0507,
+      "ci_high": 0.0712,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "ndcg_at_5",
+      "slice": "all",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.0032,
+      "ci_low": -0.0736,
+      "ci_high": 0.0853,
+      "confidence": 0.995,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": 0.0,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": 0.0,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": 0.0,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "ateve",
+      "worse": "tavily",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "firecrawl",
+      "worse": "tavily",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "ateve",
+      "worse": "exa",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "firecrawl",
+      "worse": "ateve",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.05,
+      "ci_low": -0.125,
+      "ci_high": 0.25,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.125,
+      "ci_high": 0.25,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0,
+      "ci_low": -0.2,
+      "ci_high": 0.2,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.0,
+      "ci_low": -0.175,
+      "ci_high": 0.15,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": -0.175,
+      "ci_high": 0.15,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "discovery",
+      "better": "firecrawl",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": -0.15,
+      "ci_high": 0.175,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.15,
+      "ci_low": 0.0,
+      "ci_high": 0.35,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.1,
+      "ci_low": 0.0,
+      "ci_high": 0.275,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.1,
+      "ci_low": -0.075,
+      "ci_high": 0.3,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.075,
+      "ci_low": -0.125,
+      "ci_high": 0.275,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "ateve",
+      "difference": 0.075,
+      "ci_low": 0.0,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.05,
+      "ci_low": 0.0,
+      "ci_high": 0.175,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.05,
+      "ci_low": -0.175,
+      "ci_high": 0.275,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.025,
+      "ci_low": -0.15,
+      "ci_high": 0.2,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "technical",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.025,
+      "ci_low": -0.1,
+      "ci_high": 0.175,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.425,
+      "ci_low": 0.125,
+      "ci_high": 0.7,
+      "confidence": 0.9983,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.4,
+      "ci_low": 0.175,
+      "ci_high": 0.65,
+      "confidence": 0.9983,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.4,
+      "ci_low": 0.15,
+      "ci_high": 0.65,
+      "confidence": 0.9983,
+      "verdict": "better"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.25,
+      "ci_low": 0.0,
+      "ci_high": 0.5,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.225,
+      "ci_low": -0.1,
+      "ci_high": 0.55,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.225,
+      "ci_low": -0.075,
+      "ci_high": 0.525,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "serper",
+      "worse": "firecrawl",
+      "difference": 0.175,
+      "ci_low": -0.15,
+      "ci_high": 0.475,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "ateve",
+      "worse": "exa",
+      "difference": 0.025,
+      "ci_low": -0.25,
+      "ci_high": 0.3,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "ateve",
+      "worse": "tavily",
+      "difference": 0.025,
+      "ci_low": -0.225,
+      "ci_high": 0.3,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "technical",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": -0.3,
+      "ci_high": 0.325,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "exa",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "exa",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "firecrawl",
+      "worse": "serper",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "firecrawl",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_5",
+      "slice": "constraints",
+      "better": "serper",
+      "worse": "tavily",
+      "difference": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "tavily",
+      "worse": "firecrawl",
+      "difference": 0.075,
+      "ci_low": 0.0,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "firecrawl",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "exa",
+      "worse": "firecrawl",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "serper",
+      "worse": "firecrawl",
+      "difference": 0.05,
+      "ci_low": -0.1,
+      "ci_high": 0.225,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "tavily",
+      "worse": "ateve",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "tavily",
+      "worse": "exa",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "tavily",
+      "worse": "serper",
+      "difference": 0.025,
+      "ci_low": 0.0,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "exa",
+      "difference": 0.0,
+      "ci_low": -0.125,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "ateve",
+      "worse": "serper",
+      "difference": 0.0,
+      "ci_low": -0.125,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    },
+    {
+      "metric": "hit_at_1",
+      "slice": "constraints",
+      "better": "exa",
+      "worse": "serper",
+      "difference": 0.0,
+      "ci_low": -0.125,
+      "ci_high": 0.125,
+      "confidence": 0.9983,
+      "verdict": "no_clear_difference"
+    }
+  ]
+}

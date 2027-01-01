@@ -1,11 +1,13 @@
-"""Build the gold set's page and downloads from goldsets/v1.yaml:
+"""Build the gold sets' pages and downloads from goldsets/v1.yaml and v2.yaml:
     site/goldset.html, site/data/goldset-v1.csv, site/data/goldset-v1.yaml
+    site/goldset-v2.html, site/data/goldset-v2.csv, site/data/goldset-v2.yaml
 
-The output is committed: v1 is frozen, so it changes only when this script does.
+The output is committed: both are frozen, so it changes only when this script does.
     uv run python .github/scripts/build_goldset_page.py
 """
 
 import csv
+import json
 import re
 import shutil
 from collections import Counter
@@ -65,6 +67,82 @@ def table(rows: list[tuple], head: list[str]) -> str:
 
 def answers(items: list[str]) -> str:
     return f"<ul>{''.join(items)}</ul>"
+
+
+V2_SECTIONS = {
+    "discovery": ("Discovery", "Describes one thing without naming it."),
+    "technical": ("Technical", "Asks for the exact name of a setting, option, error or function."),
+    "constraints": ("Several conditions", "One answer must meet every condition."),
+}
+
+
+def v2_sources(verification: str) -> str:
+    """ "https://a and https://b (note)" → one link per page, then the note."""
+    note = re.search(r" (\(.*\))$", verification)
+    links = [
+        f"<li>{link(url, url.split('/')[2].removeprefix('www.'))}</li>"
+        for url in re.findall(r"https?://[^ ]+", verification)
+    ]
+    return answers(links) + (f"<small>{escape(note[1])}</small>" if note else "")
+
+
+def v2_condition(condition) -> str:
+    words = escape(", ".join(condition.aliases))
+    return f"<li><b>{escape(condition.text)}</b><small>evidence: {words}</small></li>"
+
+
+def build_v2() -> None:
+    source = ROOT / "goldsets" / "v2.yaml"
+    questions = load_gold_file(source).questions
+    numbers = {q.key: i for i, q in enumerate(questions, start=1)}
+    sections = []
+    for intent, (title, meaning) in V2_SECTIONS.items():
+        rows = []
+        for q in questions:
+            if q.intent != intent or q.variant_of:
+                continue
+            others = [escape(v.text) for v in questions if v.variant_of == q.key]
+            text = escape(q.text)
+            if others:
+                text += f'<small class="also">Also asked as:<br>• {"<br>• ".join(others)}</small>'
+            cells = [text, answers([name_answer(g) for g in q.gold])]
+            if intent == "constraints":
+                cells.append(answers([v2_condition(c) for c in q.constraints]))
+            rows.append((numbers[q.key], q, [*cells, v2_sources(q.verification)]))
+        head = ["#", "Question", "Right answer", "Source"]
+        if intent == "constraints":
+            head.insert(3, "Conditions")
+        sections += [
+            f'<h2 class="sub" id="{intent}">{title} <small>({len(rows)})</small></h2>',
+            f"<p>{meaning}</p>",
+            f'<div class="{"w4" if intent == "constraints" else "w3"}">',
+            table(rows, head),
+            "</div>",
+        ]
+    results = json.loads((SITE / "data" / "results-2027-01-v2.json").read_text(encoding="utf-8"))
+    page = TEMPLATE.with_name("goldset_page_v2.html").read_text(encoding="utf-8")
+    page = page.replace("{{SECTIONS}}", "\n".join(sections))
+    page = page.replace("{{HASH}}", results["setup"]["gold_set"]["content_hash"])
+    assert "{{" not in page
+    (SITE / "goldset-v2.html").write_text(page, encoding="utf-8")
+
+    shutil.copyfile(source, SITE / "data" / "goldset-v2.yaml")
+    with open(SITE / "data" / "goldset-v2.csv", "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(
+            ["number", "key", "intent", "rephrasing_of", "question", "answers", "conditions"]
+            + ["verification"]
+        )
+        for q in questions:
+            gold = " | ".join(" = ".join(g.aliases) for g in q.gold)
+            conditions = " | ".join(
+                f"{c.text}: {' = '.join(c.aliases)}" for c in q.constraints or []
+            )
+            writer.writerow(
+                [numbers[q.key], q.key, q.intent, q.variant_of or "", q.text, gold, conditions]
+                + [q.verification]
+            )
+    print(f"wrote goldset-v2.html and 2 downloads: {len(questions)} questions")
 
 
 def main() -> None:
@@ -129,3 +207,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    build_v2()

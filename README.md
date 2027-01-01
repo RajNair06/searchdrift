@@ -18,8 +18,9 @@ the same frozen question set can be compared with each other.
 - **Benchmarks five vendors:** Tavily, Exa, Serper, Firecrawl and Ateve. They sit
   behind one adapter interface, and each gets the question text exactly as
   written.
-- **Uses a frozen gold set:** 100 questions whose answers are settled
-  (`goldsets/v1.yaml`). The gold set is versioned and locked by a content
+- **Uses a frozen gold set:** questions whose answers are settled. We publish
+  two: `goldsets/v1.yaml` (100 questions) and `goldsets/v2.yaml` (120 questions
+  in three search intents, plus 60 rephrasings). The gold set is versioned and locked by a content
   hash, so it can never change under you.
 - **Scores deterministically:** precision, recall, F1, hit@k, MRR and nDCG@5
   for each answer, computed from the vendor's results without an LLM.
@@ -66,11 +67,17 @@ are free. No Docker? Point `DATABASE_URL` at any Postgres: see
 [Use your own Postgres](#use-your-own-postgres).
 
 The rest of this README works from a clone of this repository (`uv run
-searchdrift ...`), which also has our own 100-question gold set.
+searchdrift ...`), which also has our own gold sets.
 
 ## Results
 
-Tavily, Exa, Serper, Firecrawl and Ateve on our 100-question gold set, with
+**January 2027, by kind of search:** the five vendors on discovery, technical
+and multi-condition questions, also asked in other words:
+[docs/results/2027-01-v2.md](docs/results/2027-01-v2.md), and
+[on the website](https://rajnair06.github.io/searchdrift/results-v2.html) with
+every single grade. The only proven difference on hit@5: Exa beats Serper.
+
+**December 2026:** Tavily, Exa, Serper, Firecrawl and Ateve on our 100-question gold set, with
 intervals, a paired comparison, latency and cost per hit:
 [docs/results/2026-12-v1.md](docs/results/2026-12-v1.md), also
 [on the website](https://rajnair06.github.io/searchdrift/results.html) with the

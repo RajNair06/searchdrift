@@ -6,7 +6,7 @@ Use it to choose a search API for an AI agent or RAG app on your own queries, or
 
 Key facts:
 - Commands: `searchdrift init` (starter files), `searchdrift db upgrade`, `searchdrift goldset check|load`, `searchdrift benchmark` (shows the cost, asks for "yes", runs, reports, replays), `searchdrift run report|compare-vendors|pooled`, `searchdrift label`.
-- Metrics: hit@1, hit@5, MRR, nDCG@5, precision, recall, F1, latency p50/p95, tokens per response, USD per hit; pooled recall with human labels.
+- Metrics: hit@1, hit@5, MRR, nDCG@5, precision, recall, F1, latency p50/p95, tokens per response, USD per hit; pooled recall with human labels. Also per search intent, over rephrasings of the same question, answer in text, distinct sites, and constraint coverage.
 - Gold-set answers are either a name (matched in result text) or a page (matched by URL, exact or prefix).
 - Every command that reads results takes `--json` and prints the same JSON as the matching HTTP API endpoint (prices as exact decimal strings; errors on stderr, exit 1).
 - `searchdrift init` also writes a Claude Code skill that drafts a gold set from your real queries.
@@ -20,6 +20,9 @@ Key facts:
 
 ## Results
 
+- [Benchmark by search intent, January 2027](https://rajnair06.github.io/searchdrift/results-v2.html): the same five vendors on 120 questions (40 discovery, 40 technical, 40 with several constraints) plus 60 rephrasings. hit@5: Exa 1.000 (95% CI 1.00-1.00), Tavily 0.975 (0.94-1.00), Ateve 0.975 (0.94-1.00), Firecrawl 0.967 (0.93-0.99), Serper 0.925 (0.88-0.97). Only Exa vs Serper is a clear difference on hit@5; the questions were too easy to separate the rest. Not comparable with the December scores: other questions, other main metric.
+- January data: [every grade](https://rajnair06.github.io/searchdrift/data/grades-2027-01-v2.csv), [scores](https://rajnair06.github.io/searchdrift/data/results-2027-01-v2.csv), [pairwise tests](https://rajnair06.github.io/searchdrift/data/pairs-2027-01-v2.csv), [everything as JSON](https://rajnair06.github.io/searchdrift/data/results-2027-01-v2.json).
+- [Gold set v2](https://rajnair06.github.io/searchdrift/goldset-v2.html): all 180 questions with answers, conditions and sources, as [YAML](https://rajnair06.github.io/searchdrift/data/goldset-v2.yaml) or [CSV](https://rajnair06.github.io/searchdrift/data/goldset-v2.csv).
 - [Benchmark, December 2026](https://rajnair06.github.io/searchdrift/results.html): Tavily vs Exa vs Serper vs Firecrawl vs Ateve on 100 questions. hit@1: Exa 0.94 (95% CI 0.90-0.98), Serper 0.92 (0.86-0.97), Firecrawl 0.69 (0.60-0.78), Tavily 0.58 (0.48-0.68), Ateve 0.52 (0.43-0.62). nDCG@5: Serper 0.93 (0.88-0.96), Exa 0.91 (0.87-0.95), Firecrawl 0.77 (0.70-0.83), Tavily 0.65 (0.56-0.73), Ateve 0.57 (0.49-0.67). No clear difference on hit@1: Exa vs Serper, Firecrawl vs Tavily, Tavily vs Ateve; on nDCG@5: Exa vs Serper, Tavily vs Ateve.
 - [Results as JSON](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.json): all metrics, intervals, pairwise tests, setup and caveats.
 - [Scores as CSV](https://rajnair06.github.io/searchdrift/data/results-2026-12-v1.csv) and [pairwise tests on all eight metrics as CSV](https://rajnair06.github.io/searchdrift/data/pairs-2026-12-v1.csv).

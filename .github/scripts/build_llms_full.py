@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "https://github.com/RajNair06/searchdrift/blob/main/"
 SITE = "https://rajnair06.github.io/searchdrift/"
-SOURCES = ["README.md", "docs/results/2026-12-v1.md"]
+SOURCES = ["README.md", "docs/results/2027-01-v2.md", "docs/results/2026-12-v1.md"]
 
 IMAGE = re.compile(r"!\[([^\]]*)\]\([^)]*\)")
 # A Markdown link whose target is a repo path (not a URL, not an #anchor).

@@ -64,8 +64,8 @@
     <a class="brand" href="#top" aria-label="SearchDrift, back to top"><img src="assets/logo.png" alt=""><span>Search<b>Drift</b></span></a>
     <nav class="nav" aria-label="Sections">
       <a href="#how">How it works</a>
-      <a href="results.html">Results</a>
-      <a href="goldset.html">Gold set</a>
+      <a href="results-v2.html">Results</a>
+      <a href="goldset-v2.html">Gold set</a>
       <a href="#start">Get started</a>
       <a href="#glossary">Glossary</a>
     </nav>
@@ -204,7 +204,9 @@ exa       serper     +0.02  <span class="w">can't tell</span></code></pre>
         <li>Paired comparison: bootstrap of the per-question difference, 10,000 resamples, one metric chosen in advance, Bonferroni across pairs (10 pairs for 5 vendors → 99.5% intervals), so the chance of any false "better" stays at most 5%. Testing every metric and keeping the winner finds luck.</li>
         <li>Pooled recall per trial = relevant pages it returned ÷ relevant pages in the pool. Questions with an unjudged page are left out (unknown denominator), as are questions nobody answered (0 ÷ 0). It is relative: one vendor's new good page lowers the others, so it compares vendors within a run, never over time.</li>
       </ul></div></details>
-      <p style="margin-top:22px"><a href="results.html">Full results: quality, speed, cost per hit, caveats and the raw data →</a></p>
+      <h3>One score can hide a lot</h3>
+      <p>A search API can be good at one kind of search and weak at another. Our second benchmark tests three kinds separately: <strong>discovery</strong> (describe a thing without naming it), <strong>technical</strong> (find an exact setting or error name) and <strong>constraints</strong> (one answer that meets several conditions). It also asks the same thing in other words. Only the technical questions separated the vendors, and the page shows every grade.</p>
+      <p style="margin-top:22px"><a href="results-v2.html">January 2027: results by kind of search, with every grade →</a><br><a href="results.html">December 2026: the results in the chart above →</a></p>
     </div>
   </div>
 </section>
@@ -323,6 +325,9 @@ searchdrift goldset load goldset.yaml --freeze</code></pre></li>
         <div><dt>hit@k</dt><dd>Share of questions with a right result in the top k. hit@1: the first result was right.</dd></div>
         <div><dt>MRR, nDCG</dt><dd>Scores that reward a right result found higher up the list, not just somewhere in it.</dd></div>
         <div><dt>Precision, recall</dt><dd>Precision: how many results were right. Recall: how many right answers were found.</dd></div>
+        <div><dt>Search intent</dt><dd>The kind of search a question stands for: discovery, technical or several constraints. Each gets its own score.</dd></div>
+        <div><dt>Rephrasing</dt><dd>The same question in other words. Shows whether a vendor only finds the answer for one wording.</dd></div>
+        <div><dt>Constraint coverage</dt><dd>Share of a question's conditions that the results back up, next to the answer. "All in one" wants one page to back up all of them.</dd></div>
         <div><dt>Confidence interval</dt><dd>The range a score would likely fall in on another set of questions like yours.</dd></div>
         <div><dt>Paired comparison</dt><dd>Comparing two vendors question by question, so hard questions cancel out.</dd></div>
         <div><dt>Pooled recall</dt><dd>Recall that also credits good pages the answer key missed, once a person has judged them.</dd></div>
@@ -341,8 +346,8 @@ searchdrift goldset load goldset.yaml --freeze</code></pre></li>
     <nav aria-label="Footer">
       <a href="https://github.com/RajNair06/searchdrift">GitHub</a>
       <a href="https://github.com/RajNair06/searchdrift#readme">README</a>
-      <a href="results.html">Results</a>
-      <a href="goldset.html">Gold set</a>
+      <a href="results-v2.html">Results</a>
+      <a href="goldset-v2.html">Gold set</a>
       <a href="llms.txt">llms.txt</a>
       <a href="https://github.com/RajNair06/searchdrift/blob/main/LICENSE">MIT license</a>
     </nav>
