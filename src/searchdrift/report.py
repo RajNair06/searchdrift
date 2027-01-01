@@ -33,7 +33,12 @@ from sqlalchemy.orm import aliased
 from searchdrift.enums import ScoringUnit, TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial, Vendor
 from searchdrift.runner import RunError
-from searchdrift.scoring import answer_in_text, constraint_coverage
+from searchdrift.scoring import (
+    answer_in_text,
+    answering_results,
+    constraint_coverage,
+    constraints_in_one_result,
+)
 from searchdrift.stability import distinct_sites, rbo, url_overlap
 from searchdrift.stats import (
     CONFIDENCE,
@@ -522,6 +527,13 @@ class ContentSummary:
     # questions that have any. None = no such question.
     constraint_coverage: float | None
     constraint_ci95: tuple[float, float] | None
+    # Mean distinct hosts among the results that contain the whole answer.
+    # Not proof of independent sources: five sites can copy one text.
+    answer_sites: float | None
+    # Share of the same responses where ONE result has the answer and evidence
+    # for every constraint. Never above constraint_coverage.
+    one_result: float | None
+    one_result_ci95: tuple[float, float] | None
 
 
 async def content_summary(
@@ -569,6 +581,7 @@ async def content_summary(
     for (vendor_id, unit), by_question in sorted(responses.items()):
         lists = [results for repeats in by_question.values() for results in repeats]
         share = interval = usd_per_answer = coverage = coverage_ci = None
+        answer_sites = one_result = one_result_ci = None
         if unit == ScoringUnit.ENTITIES:
             # Key order: the bootstrap draws positions (see _metric_values).
             ordered = sorted(by_question.items(), key=lambda item: questions[item[0]][0])
@@ -584,6 +597,21 @@ async def content_summary(
             if covered:
                 coverage = fmean(v for vs in covered for v in vs)
                 coverage_ci = bootstrap_ci(covered)
+                in_one = [
+                    [
+                        float(constraints_in_one_result(r, questions[q_id][2], questions[q_id][3]))
+                        for r in repeats
+                    ]
+                    for q_id, repeats in ordered
+                    if questions[q_id][3]
+                ]
+                one_result = fmean(v for vs in in_one for v in vs)
+                one_result_ci = bootstrap_ci(in_one)
+            answer_sites = fmean(
+                distinct_sites([r.url for r in answering_results(results, questions[q_id][2])])
+                for q_id, repeats in ordered
+                for results in repeats
+            )
             share, interval = fmean(v for vs in found for v in vs), bootstrap_ci(found)
             calls, usd = paid[vendor_id, unit]
             answers = sum(map(sum, found))
@@ -601,9 +629,22 @@ async def content_summary(
                 usd_per_answer=usd_per_answer,
                 constraint_coverage=coverage,
                 constraint_ci95=coverage_ci,
+                answer_sites=answer_sites,
+                one_result=one_result,
+                one_result_ci95=one_result_ci,
             )
         )
     return out
+
+
+# The shares of a PhrasingSummary, in table order.
+PHRASING_SHARES = ("original", "rephrased", "keywords", "questions", "worst", "agree")
+
+
+def _mean_or_none(per_group: list[list[float]]) -> float | None:
+    """Mean over all values, or None if no group has one (a style nobody wrote)."""
+    values = [v for group in per_group for v in group]
+    return fmean(values) if values else None
 
 
 @dataclass(frozen=True)
@@ -623,7 +664,10 @@ class PhrasingSummary:
     worst: float
     agree: float  # share of groups where all wordings hit or all miss
     url_overlap: float  # same pages as the original wording returned, 0 to 1
-    ci95: dict[str, tuple[float, float] | None]  # for the four shares
+    # `rephrased` split by style; None = the gold set has none of that style.
+    keywords: float | None  # hit@5 of rephrasings without a question mark
+    questions: float | None  # hit@5 of rephrasings that are full questions
+    ci95: dict[str, tuple[float, float] | None]  # for the six shares
 
 
 async def phrasing_summary(
@@ -640,13 +684,15 @@ async def phrasing_summary(
     if intent is not None:
         conditions.append(Question.intent == intent)  # rephrasings have their original's
     wordings = defaultdict(dict)  # group key -> {question id: is it the original?}
-    for q_id, key, variant_of in await db.execute(
-        select(Question.id, group_key, Question.variant_of)
+    is_question = {}  # question id -> does its text have a question mark?
+    for q_id, key, variant_of, text in await db.execute(
+        select(Question.id, group_key, Question.variant_of, Question.text)
         .join(Trial, Trial.question_id == Question.id)
         .where(*conditions)
         .distinct()
     ):
         wordings[key][q_id] = variant_of is None
+        is_question[q_id] = "?" in text
     wordings = {key: ids for key, ids in sorted(wordings.items()) if len(ids) > 1}
     if not wordings:
         return []  # don't load every response for nothing
@@ -666,7 +712,7 @@ async def phrasing_summary(
     for vendor_id in sorted({vendor_id for _, vendor_id, _ in hits}):
         # One list per group: the bootstrap draws whole groups, because the
         # wordings of one question are not independent questions.
-        values = {name: [] for name in ("original", "rephrased", "worst", "agree")}
+        values = {name: [] for name in PHRASING_SHARES}
         overlaps = []
         for ids in wordings.values():
             group = {name: [] for name in values}
@@ -678,6 +724,8 @@ async def phrasing_summary(
                 others = [q for q in ids if q != original]
                 group["original"].append(scored[original])
                 group["rephrased"] += [scored[q] for q in others]
+                group["questions"] += [scored[q] for q in others if is_question[q]]
+                group["keywords"] += [scored[q] for q in others if not is_question[q]]
                 group["worst"].append(min(scored.values()))
                 group["agree"].append(float(len(set(scored.values())) == 1))
                 overlaps += [
@@ -693,7 +741,7 @@ async def phrasing_summary(
             PhrasingSummary(
                 vendor_id=vendor_id,
                 groups=len(values["original"]),
-                **{name: fmean(v for vs in lists for v in vs) for name, lists in values.items()},
+                **{name: _mean_or_none(lists) for name, lists in values.items()},
                 url_overlap=fmean(overlaps),
                 ci95=bootstrap_cis(values),
             )
@@ -772,7 +820,7 @@ def content_text(rows: list[ContentSummary], summary: list[VendorSummary]) -> st
     chars = {(r.vendor_id, r.scoring_unit): r.context_chars for r in summary}
     lines = [
         "What the responses contain (full text, no cut):",
-        f"{'vendor':<10} {'unit':<9} {'sites':>9} "
+        f"{'vendor':<10} {'unit':<9} {'sites':>9} {'with answer':>11} "
         f"{'answer in text':>14} {'95% CI':>10} {'~tokens':>8} {'$/answer':>10}",
     ]
     for r in rows:
@@ -780,24 +828,32 @@ def content_text(rows: list[ContentSummary], summary: list[VendorSummary]) -> st
         usd = "-" if r.usd_per_answer is None else f"{r.usd_per_answer:.4f}"
         lines.append(
             f"{r.vendor_id:<10} {r.scoring_unit:<9} {sites:>9} "
+            f"{'-' if r.answer_sites is None else f'{r.answer_sites:.1f}':>11} "
             f"{_num(r.answer_in_text):>14} {_ci(r.answer_ci95):>10} "
             f"{_tokens(chars.get((r.vendor_id, r.scoring_unit))):>8} {usd:>10}"
         )
     lines.append(
         "answer in text = every gold name appears: the most an LLM could answer, not what it will."
     )
+    lines.append(
+        "with answer = sites whose result contains the whole answer; they may share a source."
+    )
     constrained = [r for r in rows if r.constraint_coverage is not None]
     if constrained:
         lines += [
             "",
             "Constraint coverage (share of each question's conditions with evidence):",
-            f"{'vendor':<10} {'coverage':>8} {'95% CI':>10}",
+            f"{'vendor':<10} {'coverage':>8} {'95% CI':>10} {'all in one':>10} {'95% CI':>10}",
         ]
         lines += [
-            f"{r.vendor_id:<10} {_num(r.constraint_coverage):>8} {_ci(r.constraint_ci95):>10}"
+            f"{r.vendor_id:<10} {_num(r.constraint_coverage):>8} {_ci(r.constraint_ci95):>10} "
+            f"{_num(r.one_result):>10} {_ci(r.one_result_ci95):>10}"
             for r in constrained
         ]
-        lines.append("evidence = one result with both the answer and the condition's words.")
+        lines.append(
+            "evidence = one result with both the answer and the condition's words. "
+            "all in one = a single result has evidence for every condition."
+        )
     return "\n".join(lines)
 
 
@@ -808,15 +864,15 @@ def phrasing_text(rows: list[PhrasingSummary]) -> str:
     lines = [
         "The same question in other words (hit@5, 95% intervals in brackets):",
         f"{'vendor':<10} {'groups':>6} {'original':>17} {'rephrased':>17} "
-        f"{'every wording':>17} {'agree':>17} {'overlap':>8}",
+        f"{'keywords':>17} {'questions':>17} {'every wording':>17} {'agree':>17} {'overlap':>8}",
     ]
     for r in rows:
         cells = " ".join(
-            f"{f'{_num(getattr(r, m))} ({_ci(r.ci95[m])})':>17}"
-            for m in ("original", "rephrased", "worst", "agree")
+            f"{f'{_num(getattr(r, m))} ({_ci(r.ci95[m])})':>17}" for m in PHRASING_SHARES
         )
         lines.append(f"{r.vendor_id:<10} {r.groups:>6} {cells} {_num(r.url_overlap):>8}")
     lines.append(
+        "rephrased = keywords (no question mark) and questions together. "
         "every wording is below original by luck alone: compare it between vendors. "
         "agree also counts groups where every wording missed."
     )

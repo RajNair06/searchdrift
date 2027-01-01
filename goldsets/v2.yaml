@@ -1,4 +1,4 @@
-# GoldSet v2: kinds of search that v1 does not cover. DRAFT: 120
+# GoldSet v2: kinds of search that v1 does not cover: 120
 # originals + 60 rephrasings.
 #
 # Rules: docs/entities/Question.md §8 (1-16). Three intents, 40 questions each
@@ -8,13 +8,13 @@
 #   constraints  one answer that meets every condition in the question
 #
 # Drafted without any benchmarked vendor (rule 15). A new question stays
-# UNVERIFIED until a person has opened the source and agrees with the answer,
-# the aliases and the evidence words. The 120 originals were marked verified by
+# unverified until a person has opened the source and agrees with the answer,
+# the aliases and the evidence words. All 180 questions were marked verified by
 # the user on 2027-01-01.
 
 version: 2
 description: >-
-  v2 draft: 120 questions (40 semantic discovery with a definite target,
+  v2: 120 questions (40 semantic discovery with a definite target,
   40 long-tail technical, 40 with several constraints) + 60 rephrasings. Entity answers only.
 
 questions:
@@ -1145,299 +1145,299 @@ questions:
   - key: lottery-ticket-kw
     variant_of: lottery-ticket
     text: "paper small subnetworks inside large neural network train alone same accuracy"
-    verification: "UNVERIFIED - asks the same as lottery-ticket?"
+    verification: "asks the same as lottery-ticket"
 
   - key: lottery-ticket-alt
     variant_of: lottery-ticket
     text: "A paper found that a big neural network hides much smaller networks that reach the same accuracy when trained by themselves. Which paper is it?"
-    verification: "UNVERIFIED - asks the same as lottery-ticket?"
+    verification: "asks the same as lottery-ticket"
 
   - key: litestream-kw
     variant_of: litestream
     text: "open source tool continuous SQLite replication to S3 disaster recovery"
-    verification: "UNVERIFIED - asks the same as litestream?"
+    verification: "asks the same as litestream"
 
   - key: litestream-alt
     variant_of: litestream
     text: "I want every change to my SQLite database streamed to S3 so I can recover it after a crash. Which open-source tool does that?"
-    verification: "UNVERIFIED - asks the same as litestream?"
+    verification: "asks the same as litestream"
 
   - key: crdt-kw
     variant_of: crdt
     text: "data structure concurrent edits multiple replicas automatic merge same state"
-    verification: "UNVERIFIED - asks the same as crdt?"
+    verification: "asks the same as crdt"
 
   - key: crdt-alt
     variant_of: crdt
     text: "What do you call data structures whose copies can be changed separately and still always end up identical after an automatic merge?"
-    verification: "UNVERIFIED - asks the same as crdt?"
+    verification: "asks the same as crdt"
 
   - key: hyperloglog-kw
     variant_of: hyperloglog
     text: "algorithm estimate distinct count large dataset leading zeros hash harmonic mean"
-    verification: "UNVERIFIED - asks the same as hyperloglog?"
+    verification: "asks the same as hyperloglog"
 
   - key: hyperloglog-alt
     variant_of: hyperloglog
     text: "How is the algorithm called that guesses the number of unique items in a huge dataset by looking at leading zeros in hashes and taking a harmonic mean?"
-    verification: "UNVERIFIED - asks the same as hyperloglog?"
+    verification: "asks the same as hyperloglog"
 
   - key: worse-is-better-kw
     variant_of: worse-is-better
     text: "essay simple incomplete software Unix C spreads faster than correct Lisp approach"
-    verification: "UNVERIFIED - asks the same as worse-is-better?"
+    verification: "asks the same as worse-is-better"
 
   - key: worse-is-better-alt
     variant_of: worse-is-better
     text: "Which essay explains why Unix and C won over the more correct Lisp way of building software, even though they were simpler and less complete?"
-    verification: "UNVERIFIED - asks the same as worse-is-better?"
+    verification: "asks the same as worse-is-better"
 
   - key: bus-factor-kw
     variant_of: bus-factor
     text: "metric number of people leaving suddenly before project stalls lost knowledge"
-    verification: "UNVERIFIED - asks the same as bus-factor?"
+    verification: "asks the same as bus-factor"
 
   - key: bus-factor-alt
     variant_of: bus-factor
     text: "If a few key people suddenly left, a project could stall because nobody else knows enough. What is the name of the number that measures this risk?"
-    verification: "UNVERIFIED - asks the same as bus-factor?"
+    verification: "asks the same as bus-factor"
 
   - key: bufferbloat-kw
     variant_of: bufferbloat
     text: "high latency caused by too much queued data in routers network equipment name"
-    verification: "UNVERIFIED - asks the same as bufferbloat?"
+    verification: "asks the same as bufferbloat"
 
   - key: bufferbloat-alt
     variant_of: bufferbloat
     text: "My connection gets very slow to respond because the router holds too many packets in its queue. What is this problem called?"
-    verification: "UNVERIFIED - asks the same as bufferbloat?"
+    verification: "asks the same as bufferbloat"
 
   - key: chinchilla-kw
     variant_of: chinchilla
     text: "paper large language models undertrained scale model size and training tokens equally"
-    verification: "UNVERIFIED - asks the same as chinchilla?"
+    verification: "asks the same as chinchilla"
 
   - key: chinchilla-alt
     variant_of: chinchilla
     text: "Which paper found that big language models had been trained on too little data, and that data should grow at the same rate as model size?"
-    verification: "UNVERIFIED - asks the same as chinchilla?"
+    verification: "asks the same as chinchilla"
 
   - key: hnsw-kw
     variant_of: hnsw
     text: "approximate nearest neighbor algorithm layered graph few points top layer all points bottom layer"
-    verification: "UNVERIFIED - asks the same as hnsw?"
+    verification: "asks the same as hnsw"
 
   - key: hnsw-alt
     variant_of: hnsw
     text: "Which algorithm finds nearest neighbors by starting in a sparse top graph layer and moving down to a bottom layer that holds every point?"
-    verification: "UNVERIFIED - asks the same as hnsw?"
+    verification: "asks the same as hnsw"
 
   - key: jevons-paradox-kw
     variant_of: jevons-paradox
     text: "efficiency improvement increases total resource consumption coal effect name"
-    verification: "UNVERIFIED - asks the same as jevons-paradox?"
+    verification: "asks the same as jevons-paradox"
 
   - key: jevons-paradox-alt
     variant_of: jevons-paradox
     text: "Better steam engines made England burn more coal, not less. What is the name for this effect of efficiency on total consumption?"
-    verification: "UNVERIFIED - asks the same as jevons-paradox?"
+    verification: "asks the same as jevons-paradox"
 
   - key: pg-idle-transaction-kw
     variant_of: pg-idle-transaction
     text: "PostgreSQL setting terminate session idle inside open transaction timeout"
-    verification: "UNVERIFIED - asks the same as pg-idle-transaction?"
+    verification: "asks the same as pg-idle-transaction"
 
   - key: pg-idle-transaction-alt
     variant_of: pg-idle-transaction
     text: "Some clients open a transaction in PostgreSQL and then do nothing. Which setting disconnects them after a time limit?"
-    verification: "UNVERIFIED - asks the same as pg-idle-transaction?"
+    verification: "asks the same as pg-idle-transaction"
 
   - key: share-listening-port-kw
     variant_of: share-listening-port
     text: "Linux socket option multiple sockets bind same port kernel load balancing connections"
-    verification: "UNVERIFIED - asks the same as share-listening-port?"
+    verification: "asks the same as share-listening-port"
 
   - key: share-listening-port-alt
     variant_of: share-listening-port
     text: "On Linux, which socket option do I set so that several sockets can listen on one port and the kernel divides incoming connections among them?"
-    verification: "UNVERIFIED - asks the same as share-listening-port?"
+    verification: "asks the same as share-listening-port"
 
   - key: redis-lfu-expiring-kw
     variant_of: redis-lfu-expiring
     text: "Redis maxmemory policy evict least frequently used only keys with TTL"
-    verification: "UNVERIFIED - asks the same as redis-lfu-expiring?"
+    verification: "asks the same as redis-lfu-expiring"
 
   - key: redis-lfu-expiring-alt
     variant_of: redis-lfu-expiring
     text: "Redis is out of memory and I want it to remove the keys used least often, but never a key without an expiration. Which eviction policy do I choose?"
-    verification: "UNVERIFIED - asks the same as redis-lfu-expiring?"
+    verification: "asks the same as redis-lfu-expiring"
 
   - key: pg-query-stats-kw
     variant_of: pg-query-stats
     text: "PostgreSQL module track planning execution statistics all SQL statements"
-    verification: "UNVERIFIED - asks the same as pg-query-stats?"
+    verification: "asks the same as pg-query-stats"
 
   - key: pg-query-stats-alt
     variant_of: pg-query-stats
     text: "Which module do I load in PostgreSQL to see how often each SQL statement ran and how long it took to plan and execute?"
-    verification: "UNVERIFIED - asks the same as pg-query-stats?"
+    verification: "asks the same as pg-query-stats"
 
   - key: tcp-disable-nagle-kw
     variant_of: tcp-disable-nagle
     text: "Linux TCP socket option disable Nagle algorithm send small segments immediately"
-    verification: "UNVERIFIED - asks the same as tcp-disable-nagle?"
+    verification: "asks the same as tcp-disable-nagle"
 
   - key: tcp-disable-nagle-alt
     variant_of: tcp-disable-nagle
     text: "Small writes on my TCP socket are held back by the Nagle algorithm. Which Linux socket option turns that off?"
-    verification: "UNVERIFIED - asks the same as tcp-disable-nagle?"
+    verification: "asks the same as tcp-disable-nagle"
 
   - key: swap-two-paths-kw
     variant_of: swap-two-paths
     text: "Linux renameat2 flag atomically swap two files"
-    verification: "UNVERIFIED - asks the same as swap-two-paths?"
+    verification: "asks the same as swap-two-paths"
 
   - key: swap-two-paths-alt
     variant_of: swap-two-paths
     text: "How do I exchange two existing files in one atomic step on Linux: which flag do I pass to renameat2()?"
-    verification: "UNVERIFIED - asks the same as swap-two-paths?"
+    verification: "asks the same as swap-two-paths"
 
   - key: k8s-limit-disruption-kw
     variant_of: k8s-limit-disruption
     text: "Kubernetes object limit number of pods down simultaneously voluntary disruptions node drain"
-    verification: "UNVERIFIED - asks the same as k8s-limit-disruption?"
+    verification: "asks the same as k8s-limit-disruption"
 
   - key: k8s-limit-disruption-alt
     variant_of: k8s-limit-disruption
     text: "Which Kubernetes object do I create so that voluntary disruptions, such as draining a node, never take down too many Pods of my application at once?"
-    verification: "UNVERIFIED - asks the same as k8s-limit-disruption?"
+    verification: "asks the same as k8s-limit-disruption"
 
   - key: systemd-restart-delay-kw
     variant_of: systemd-restart-delay
     text: "systemd service setting delay before service is started again"
-    verification: "UNVERIFIED - asks the same as systemd-restart-delay?"
+    verification: "asks the same as systemd-restart-delay"
 
   - key: systemd-restart-delay-alt
     variant_of: systemd-restart-delay
     text: "My systemd service comes back up immediately after it stops. Which setting makes systemd wait some seconds first?"
-    verification: "UNVERIFIED - asks the same as systemd-restart-delay?"
+    verification: "asks the same as systemd-restart-delay"
 
   - key: ssh-jump-host-kw
     variant_of: ssh-jump-host
     text: "ssh_config option connect through intermediate host same as -J"
-    verification: "UNVERIFIED - asks the same as ssh-jump-host?"
+    verification: "asks the same as ssh-jump-host"
 
   - key: ssh-jump-host-alt
     variant_of: ssh-jump-host
     text: "I can only reach a server by going through another host. Which ssh_config option does the same as ssh -J?"
-    verification: "UNVERIFIED - asks the same as ssh-jump-host?"
+    verification: "asks the same as ssh-jump-host"
 
   - key: rust-show-backtrace-kw
     variant_of: rust-show-backtrace
     text: "Rust environment variable show backtrace on panic"
-    verification: "UNVERIFIED - asks the same as rust-show-backtrace?"
+    verification: "asks the same as rust-show-backtrace"
 
   - key: rust-show-backtrace-alt
     variant_of: rust-show-backtrace
     text: "My Rust program panics and I want to see the chain of function calls that led there. Which environment variable do I set?"
-    verification: "UNVERIFIED - asks the same as rust-show-backtrace?"
+    verification: "asks the same as rust-show-backtrace"
 
   - key: elixir-kw
     variant_of: elixir
     text: "programming language Erlang virtual machine created by José Valim influenced by Ruby"
-    verification: "UNVERIFIED - asks the same as elixir?"
+    verification: "asks the same as elixir"
 
   - key: elixir-alt
     variant_of: elixir
     text: "José Valim designed a language with ideas from Ruby that runs on the virtual machine of Erlang. What is it called?"
-    verification: "UNVERIFIED - asks the same as elixir?"
+    verification: "asks the same as elixir"
 
   - key: bromine-kw
     variant_of: bromine
     text: "chemical element liquid at room temperature not a metal"
-    verification: "UNVERIFIED - asks the same as bromine?"
+    verification: "asks the same as bromine"
 
   - key: bromine-alt
     variant_of: bromine
-    text: "Two elements are liquid at room temperature and one of them, mercury, is a metal. Which is the other one?"
-    verification: "UNVERIFIED - asks the same as bromine?"
+    text: "One element that isn't a metal is liquid at room temperature. Which one?"
+    verification: "asks the same as bromine"
 
   - key: zstandard-kw
     variant_of: zstandard
     text: "compression algorithm Yann Collet Facebook trained dictionaries small data"
-    verification: "UNVERIFIED - asks the same as zstandard?"
+    verification: "asks the same as zstandard"
 
   - key: zstandard-alt
     variant_of: zstandard
     text: "Yann Collet developed a compression algorithm at Facebook that can learn a dictionary from samples to shrink small data better. Which one is it?"
-    verification: "UNVERIFIED - asks the same as zstandard?"
+    verification: "asks the same as zstandard"
 
   - key: duckdb-kw
     variant_of: duckdb
     text: "in-process analytical SQL database no external dependencies CWI Amsterdam"
-    verification: "UNVERIFIED - asks the same as duckdb?"
+    verification: "asks the same as duckdb"
 
   - key: duckdb-alt
     variant_of: duckdb
     text: "Researchers at CWI in Amsterdam built a SQL database for analytics that needs no external dependencies and runs inside your own program. What is its name?"
-    verification: "UNVERIFIED - asks the same as duckdb?"
+    verification: "asks the same as duckdb"
 
   - key: rocksdb-kw
     variant_of: rocksdb
     text: "embeddable key-value store Facebook based on LevelDB"
-    verification: "UNVERIFIED - asks the same as rocksdb?"
+    verification: "asks the same as rocksdb"
 
   - key: rocksdb-alt
     variant_of: rocksdb
     text: "Facebook took LevelDB as the starting point for its own key-value store that you embed in an application. What is it called?"
-    verification: "UNVERIFIED - asks the same as rocksdb?"
+    verification: "asks the same as rocksdb"
 
   - key: numba-kw
     variant_of: numba
     text: "open source Python JIT compiler LLVM NumPy decorator machine code"
-    verification: "UNVERIFIED - asks the same as numba?"
+    verification: "asks the same as numba"
 
   - key: numba-alt
     variant_of: numba
     text: "Which open-source compiler turns Python functions with NumPy code into fast machine code at run time through LLVM, just by adding a decorator?"
-    verification: "UNVERIFIED - asks the same as numba?"
+    verification: "asks the same as numba"
 
   - key: blake3-kw
     variant_of: blake3
     text: "cryptographic hash function Merkle tree no variants faster than MD5 SHA-1"
-    verification: "UNVERIFIED - asks the same as blake3?"
+    verification: "asks the same as blake3"
 
   - key: blake3-alt
     variant_of: blake3
     text: "I need a cryptographic hash that beats MD5 and SHA-1 by far in speed, comes in a single version and uses a Merkle tree internally. Which one is that?"
-    verification: "UNVERIFIED - asks the same as blake3?"
+    verification: "asks the same as blake3"
 
   - key: webassembly-kw
     variant_of: webassembly
     text: "binary instruction format stack-based virtual machine web browsers and outside browser"
-    verification: "UNVERIFIED - asks the same as webassembly?"
+    verification: "asks the same as webassembly"
 
   - key: webassembly-alt
     variant_of: webassembly
     text: "Code can be compiled to a binary format for a stack-based virtual machine that works in browsers and also outside them. What is this format called?"
-    verification: "UNVERIFIED - asks the same as webassembly?"
+    verification: "asks the same as webassembly"
 
   - key: kotlin-kw
     variant_of: kotlin
     text: "programming language JetBrains JVM preferred by Google for Android"
-    verification: "UNVERIFIED - asks the same as kotlin?"
+    verification: "asks the same as kotlin"
 
   - key: kotlin-alt
     variant_of: kotlin
     text: "JetBrains made a language for the Java virtual machine that Google now puts first for Android development. Which language is it?"
-    verification: "UNVERIFIED - asks the same as kotlin?"
+    verification: "asks the same as kotlin"
 
   - key: gallium-kw
     variant_of: gallium
     text: "metal melts in hand predicted by Mendeleev discovered 1875"
-    verification: "UNVERIFIED - asks the same as gallium?"
+    verification: "asks the same as gallium"
 
   - key: gallium-alt
     variant_of: gallium
     text: "Mendeleev predicted this metal before anyone found it in 1875, and it turns liquid from the warmth of your hand. Which metal is it?"
-    verification: "UNVERIFIED - asks the same as gallium?"
+    verification: "asks the same as gallium"

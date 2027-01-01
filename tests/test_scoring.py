@@ -9,8 +9,10 @@ import pytest
 from searchdrift.scoring import (
     ScoreResult,
     answer_in_text,
+    answering_results,
     canonical_url,
     constraint_coverage,
+    constraints_in_one_result,
     entity_text,
     mentions,
     normalize_text,
@@ -193,14 +195,21 @@ def test_equivalent_urls_have_same_canonical_form(a, b):
 # score_results (chunk 4)
 # ---------------------------------------------------------------------------
 
+
 def r(rank: int, url: str, title: str = "", text: str = "") -> SearchResult:
     """Build one search result (short helper for tests)."""
     return SearchResult(rank=rank, url=url, title=title, text=text)
 
 
 AUTHORS = [
-    "Ashish Vaswani", "Noam Shazeer", "Niki Parmar", "Jakob Uszkoreit",
-    "Llion Jones", "Aidan Gomez", "Lukasz Kaiser", "Illia Polosukhin",
+    "Ashish Vaswani",
+    "Noam Shazeer",
+    "Niki Parmar",
+    "Jakob Uszkoreit",
+    "Llion Jones",
+    "Aidan Gomez",
+    "Lukasz Kaiser",
+    "Illia Polosukhin",
 ]
 AUTHORS_GOLD = [{"name": a, "aliases": [a]} for a in AUTHORS]
 
@@ -424,3 +433,32 @@ class TestConstraintCoverage:
     def test_reads_past_the_scoring_cut_and_handles_no_results(self):
         assert self.cover("word " * 300 + "SQLite, public domain, one file") == 1
         assert self.cover() == 0
+
+
+class TestConstraintsInOneResult:
+    GOLD = TestConstraintCoverage.GOLD
+    CONSTRAINTS = TestConstraintCoverage.CONSTRAINTS
+
+    def one(self, *texts):
+        results = [r(i, f"{i}.com", text=text) for i, text in enumerate(texts, start=1)]
+        return constraints_in_one_result(results, self.GOLD, self.CONSTRAINTS)
+
+    def test_evidence_spread_over_results_is_not_enough(self):
+        spread = ("SQLite is public domain", "SQLite uses a single file")
+        assert TestConstraintCoverage().cover(*spread) == 1
+        assert not self.one(*spread)
+
+    def test_any_rank_counts(self):
+        assert self.one("nothing", "SQLite: public domain, one file")
+
+    def test_the_answer_must_be_there_too(self):
+        assert not self.one("qmail: public domain, one file")
+        assert not self.one()
+
+
+def test_answering_results_need_the_whole_answer_each():
+    gold = [{"aliases": ["Larry Page"]}, {"aliases": ["Sergey Brin"]}]
+    both = r(1, "a.com", text="word " * 300 + "Larry Page and Sergey Brin")
+    half = r(2, "b.com", text="Larry Page")
+    assert answering_results([both, half], gold) == [both]
+    assert answering_results([half], gold) == []

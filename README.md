@@ -255,9 +255,12 @@ exa        entities   …
   doesn't count as 0.
 
 - **Rephrased questions** (`variant_of`) get their own table: does the vendor
-  still find the answer when the same thing is asked in other words?
+  still find the answer when the same thing is asked in other words? Keyword
+  queries (no question mark) and full questions are also shown apart.
 - **Constraint coverage** is the share of a question's `constraints` that the
-  results give evidence for, next to the answer.
+  results give evidence for, next to the answer. **All in one** is stricter:
+  a single result has evidence for every condition.
+- **With answer** counts the different sites whose result contains the answer.
 
 - **Confidence intervals** show how much a score depends on which questions
   happened to be in your gold set. With 100 questions, Tavily's F1 of 0.60 came

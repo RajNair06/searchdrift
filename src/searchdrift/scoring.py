@@ -224,6 +224,22 @@ def constraint_coverage(
     return sum(met) / len(met)
 
 
+def constraints_in_one_result(
+    results: list[SearchResult], gold: list[dict], constraints: list[dict]
+) -> bool:
+    """Does ONE result mention a gold answer and evidence for EVERY constraint?
+
+    Stricter than constraint_coverage(), which may take each constraint from
+    another result. Here a reader needs a single page to check the whole answer.
+    """
+    return any(constraint_coverage([r], gold, constraints) == 1 for r in results)
+
+
+def answering_results(results: list[SearchResult], gold: list[dict]) -> list[SearchResult]:
+    """The results that, read in full and alone, mention every gold entity."""
+    return [r for r in results if answer_in_text([r], gold)]
+
+
 def answer_in_text(results: list[SearchResult], gold: list[dict]) -> bool:
     """Does the response, read in FULL, mention every gold entity?
 

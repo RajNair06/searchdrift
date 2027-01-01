@@ -774,6 +774,8 @@ async def test_content_summary(db):
     tavily, exa = rows["tavily"], rows["exa"]
     assert (tavily.responses, tavily.results, tavily.sites) == (2, 1.0, 1.0)
     assert tavily.answer_in_text == 0.5
+    assert (tavily.answer_sites, exa.answer_sites) == (0.5, 1.0)  # no answer = 0 sites
+    assert (tavily.one_result, tavily.one_result_ci95) == (None, None)  # no constraints
     assert tavily.answer_ci95 == pytest.approx((0.0, 1.0))
     assert tavily.usd_per_answer == pytest.approx(0.02)  # 2 calls × $0.01 / 1 answer
     # The 500 is no response, so not in the share; but the call is paid for.
@@ -797,6 +799,7 @@ async def test_content_summary_url_questions_have_no_answer_share(db):
 
     assert (row.scoring_unit, row.responses, row.sites) == ("urls", 2, 1.0)
     assert (row.answer_in_text, row.answer_ci95, row.usd_per_answer) == (None, None, None)
+    assert row.answer_sites is None
 
 
 async def test_replay_run_of_a_replay_serves_the_same_recordings(db):
@@ -978,9 +981,23 @@ async def test_phrasing_summary(db, monkeypatch):
     # python-creator has no rephrasing, so it is no group.
     assert shares(rows["tavily"]) == (1, 1.0, 0.0, 0.0, 0.0, 0.0)
     assert shares(rows["exa"]) == (1, 1.0, 1.0, 1.0, 1.0, 1.0)
+    # "linux creator" has no question mark: a keyword query. No full question was written.
+    assert (rows["tavily"].keywords, rows["tavily"].questions) == (0.0, None)
+    assert (rows["exa"].keywords, rows["exa"].ci95["questions"]) == (1.0, None)
     assert await phrasing_summary(db, run.id, "easy") == []
     assert len(await phrasing_summary(db, run.id, "hard")) == 2
     assert "The same question in other words" in await report_text(db, run.id)
+
+
+async def test_phrasing_tells_full_questions_from_keywords(db, monkeypatch):
+    run = await _intent_run(db, 77749, monkeypatch)
+    await db.execute(
+        update(Question)
+        .where(Question.gold_set_id == run.gold_set_id, Question.key == "linux-kw")
+        .values(text="Who wrote Linux?")
+    )
+    exa = {r.vendor_id: r for r in await phrasing_summary(db, run.id)}["exa"]
+    assert (exa.keywords, exa.questions) == (None, 1.0)
 
 
 async def test_phrasing_skips_a_group_with_a_failed_wording(db, monkeypatch):
@@ -1013,4 +1030,5 @@ async def test_constraint_coverage_in_the_report(db, monkeypatch):
     # Only python-creator has constraints: linux-creator is not a 0.
     assert rows["tavily"].constraint_coverage == 0.5
     assert rows["tavily"].constraint_ci95 == (0.5, 0.5)
+    assert (rows["tavily"].one_result, rows["tavily"].one_result_ci95) == (0.0, (0.0, 0.0))
     assert "Constraint coverage" in await report_text(db, run.id)

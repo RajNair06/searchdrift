@@ -279,6 +279,7 @@ stored, so any recorded run has it without a replay.
 | Metric | Definition |
 |---|---|
 | sites | shown as `4.9/5`: 4.9 sites among 5 results. Distinct hosts in one response (`stability.distinct_sites`), mean per vendor. `www.` is ignored; subdomains count as different sites. |
+| with answer | distinct hosts among the results that, each read alone and uncut, mention **every** gold name (`scoring.answering_results`). Mean per response, 0 if none. Name questions only. Added 2027-01-01. Different sites can still copy one text. |
 | answer in text | share of responses whose title + text, **uncut**, mention **every** gold name (`scoring.answer_in_text`). Name questions only. 95% interval over questions. |
 | $ per answer | price × (succeeded + failed calls) / responses that contain the answer |
 
@@ -322,6 +323,7 @@ A group = an original question + its rephrasings. Success = hit@5.
 |---|---|
 | original | hit@5 of the original wording |
 | rephrased | hit@5 over the rephrasings |
+| keywords / questions | `rephrased` split by style: a rephrasing with no `?` in its text is a keyword query. Read from the text, so it works for any gold set without a new field. `-` if nobody wrote that style. Added 2027-01-01. |
 | every wording (`worst`) | share of groups where every wording hits |
 | agree | share of groups where all wordings hit or all miss |
 | overlap | share of pages in common with the original wording (Jaccard) |
@@ -344,6 +346,11 @@ that have constraints. Evidence = ONE result whose full title + text mentions
 both a gold answer and one of the constraint's aliases.
 
 - In two different results they prove nothing about the answer.
+- **All in one** (`scoring.constraints_in_one_result`, `one_result` in the JSON;
+  added 2027-01-01): share of the same responses where a SINGLE result has the
+  answer and evidence for every constraint. Coverage may take each constraint
+  from another result, which was too kind: on run `400b28cf` Serper has 0.963
+  coverage. Added after seeing that run, so its values there are exploratory.
 - It matches words, not meaning: "is not public domain" counts too.
 - Longer text has more chances; read it next to ~tokens.
 
