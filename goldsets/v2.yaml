@@ -1,0 +1,1443 @@
+# GoldSet v2: kinds of search that v1 does not cover. DRAFT: 120
+# originals + 60 rephrasings.
+#
+# Rules: docs/entities/Question.md §8 (1-16). Three intents, 40 questions each
+# when complete, plus 60 rephrasings (variant_of):
+#   discovery    describes one thing without naming it
+#   technical    long-tail: the exact name of a setting, flag, error or function
+#   constraints  one answer that meets every condition in the question
+#
+# Drafted without any benchmarked vendor (rule 15). A new question stays
+# UNVERIFIED until a person has opened the source and agrees with the answer,
+# the aliases and the evidence words. The 120 originals were marked verified by
+# the user on 2027-01-01.
+
+version: 2
+description: >-
+  v2 draft: 120 questions (40 semantic discovery with a definite target,
+  40 long-tail technical, 40 with several constraints) + 60 rephrasings. Entity answers only.
+
+questions:
+  # ===========================================================================
+  # DISCOVERY (40 of 40)
+  # ===========================================================================
+  - key: lottery-ticket
+    text: Which paper showed that large neural networks contain small subnetworks that can be trained alone to the same accuracy?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Lottery Ticket Hypothesis, aliases: [Lottery Ticket Hypothesis, lottery ticket]}
+    verification: "https://arxiv.org/abs/1803.03635"
+
+  - key: grokking
+    text: What is it called when a neural network suddenly starts to generalize long after it has overfitted its training data?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Grokking, aliases: [Grokking]}
+    verification: "https://arxiv.org/abs/2201.02177"
+
+  - key: chestertons-fence
+    text: What is the principle that you should not remove something until you understand why it was put there?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Chesterton's fence, aliases: [Chesterton's fence, Chesterton fence]}
+    verification: "https://fs.blog/chestertons-fence/"
+
+  - key: jepsen
+    text: Which project tests whether distributed databases keep their consistency promises by causing network partitions and other failures?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Jepsen, aliases: [Jepsen]}
+    verification: "https://aphyr.com/posts/281-jepsen-on-the-perils-of-network-partitions"
+
+  - key: litestream
+    text: Which open-source tool continuously copies the changes of a SQLite database to S3 so it can be restored after a disaster?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Litestream, aliases: [Litestream]}
+    verification: "https://litestream.io/how-it-works/"
+
+  - key: count-min-sketch
+    text: Which probabilistic data structure estimates how often items appear in a stream and can overestimate but never underestimate?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Count-min sketch, aliases: [Count-min sketch, CountMin sketch]}
+    verification: "https://florian.github.io/count-min-sketch/"
+
+  - key: bitter-lesson
+    text: Which essay argues that in AI research, general methods that use more computation beat methods built on human knowledge?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: The Bitter Lesson, aliases: [The Bitter Lesson, Bitter Lesson]}
+    verification: "http://www.incompleteideas.net/IncIdeas/BitterLesson.html"
+
+  - key: hyrums-law
+    text: What is the observation that with enough users, somebody will depend on every behavior of your API, whatever the contract promises?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: Hyrum's Law, aliases: [Hyrum's Law, Law of Implicit Interfaces]}
+    verification: "https://www.hyrumslaw.com/"
+
+  - key: crdt
+    text: What kind of data structure can be edited independently on several replicas and always merged automatically into the same state?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - name: Conflict-free replicated data type
+        aliases: [Conflict-free replicated data type, Conflict-free replicated data types, CRDT, CRDTs]
+    verification: "https://crdt.tech/"
+
+  - key: end-to-end-arguments
+    text: Which classic paper says a function should be built at the edges of a network when only the applications there can implement it completely?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - name: End-to-End Arguments in System Design
+        aliases: [End-to-End Arguments in System Design, end-to-end arguments, end-to-end argument, end-to-end principle]
+    verification: "https://web.mit.edu/Saltzer/www/publications/endtoend/endtoend.txt"
+
+  - key: conways-law
+    text: What is the idea that organizations design systems that copy their own communication structure?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Conway's Law", aliases: ["Conway's Law"]}
+    verification: "https://martinfowler.com/bliki/ConwaysLaw.html"
+
+  - key: double-descent
+    text: What is the phenomenon where test error falls, then rises, then falls again as a machine learning model gets larger?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Double descent", aliases: ["Double descent"]}
+    verification: "https://openai.com/index/deep-double-descent/"
+
+  - key: hyperloglog
+    text: Which algorithm estimates how many distinct items a huge dataset has from the leading zeros of hashes, combined with a harmonic mean?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "HyperLogLog", aliases: ["HyperLogLog"]}
+    verification: "https://engineering.fb.com/2018/12/13/data-infrastructure/hyperloglog/"
+
+  - key: consistent-hashing
+    text: Which technique places keys and servers on a circle so that adding or removing a server moves only a small share of the keys?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Consistent hashing", aliases: ["Consistent hashing", "consistent hash"]}
+    verification: "https://ably.com/blog/implementing-efficient-consistent-hashing"
+
+  - key: two-generals
+    text: Which thought experiment shows that two parties can never be certain they agree when their messengers may be captured?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Two Generals' Problem", aliases: ["Two Generals' Problem", "Two Generals Paradox", "Two Armies Problem"]}
+    verification: "https://linuxblog.io/the-two-generals-problem/"
+
+  - key: network-fallacies
+    text: Which list of false assumptions about networks, such as zero latency, was started by engineers at Sun Microsystems?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Fallacies of distributed computing", aliases: ["Fallacies of distributed computing", "eight fallacies", "8 fallacies"]}
+    verification: "https://ably.com/blog/8-fallacies-of-distributed-computing"
+
+  - key: worse-is-better
+    text: Which essay argues that simple but incomplete software, like Unix and C, spreads faster than the more correct Lisp approach?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Worse is better", aliases: ["Worse is better"]}
+    verification: "https://www.dreamsongs.com/RiseOfWorseIsBetter.html"
+
+  - key: cathedral-bazaar
+    text: Which essay contrasts software built by a small closed group with software developed in the open, with contributions from anyone?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "The Cathedral and the Bazaar", aliases: ["The Cathedral and the Bazaar", "Cathedral and the Bazaar", "Cathedral & the Bazaar"]}
+    verification: "http://www.catb.org/~esr/writings/cathedral-bazaar/cathedral-bazaar/index.html"
+
+  - key: rubber-duck
+    text: What is it called when a programmer finds a bug by explaining the code out loud to an object on the desk?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Rubber duck debugging", aliases: ["Rubber duck debugging", "rubber duck", "rubber ducking", "rubberducking"]}
+    verification: "https://rubberduckdebugging.com/"
+
+  - key: heisenbug
+    text: What do programmers call a bug that disappears or changes when you try to study it?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Heisenbug", aliases: ["Heisenbug", "heisenbugs"]}
+    verification: "http://www.catb.org/jargon/html/H/heisenbug.html"
+
+  - key: bus-factor
+    text: What is the measure of how many people would have to suddenly leave a project before it stalls for lack of knowledge?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Bus factor", aliases: ["Bus factor", "truck factor", "lottery factor", "bus number"]}
+    verification: "https://deviq.com/terms/bus-factor"
+
+  - key: brooks-law
+    text: What is the observation that adding people to a late software project makes it even later?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Brooks's law", aliases: ["Brooks's law", "Brooks' law"]}
+    verification: "https://deviq.com/laws/brooks-law"
+
+  - key: thundering-herd
+    text: What is the problem where many waiting processes wake up for one event, but only one of them can handle it?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Thundering herd", aliases: ["Thundering herd", "thundering herds"]}
+    verification: "http://www.catb.org/jargon/html/T/thundering-herd-problem.html"
+
+  - key: head-of-line
+    text: What is it called when the first packet in a queue holds up all the packets behind it?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Head-of-line blocking", aliases: ["Head-of-line blocking", "HOL blocking"]}
+    verification: "https://developer.mozilla.org/en-US/docs/Glossary/Head_of_line_blocking"
+
+  - key: bufferbloat
+    text: What is the name for high latency caused by routers and other network equipment queueing too much data?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Bufferbloat", aliases: ["Bufferbloat", "buffer bloat"]}
+    verification: "https://www.bufferbloat.net/projects/bloat/wiki/Introduction/"
+
+  - key: mojibake
+    text: What is the garbled text called that appears when text is decoded with the wrong character encoding?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Mojibake", aliases: ["Mojibake"]}
+    verification: "https://ftfy.readthedocs.io/en/latest/avoid.html"
+
+  - key: lora
+    text: Which method adapts a large language model by freezing its weights and training only small pairs of added matrices?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "LoRA", aliases: ["LoRA", "Low-Rank Adaptation"]}
+    verification: "https://arxiv.org/abs/2106.09685"
+
+  - key: speculative-decoding
+    text: Which technique speeds up text generation by letting a small model propose several tokens that a large model then checks?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Speculative decoding", aliases: ["Speculative decoding", "speculative sampling"]}
+    verification: "https://arxiv.org/abs/2211.17192 and https://arxiv.org/abs/2302.01318"
+
+  - key: chinchilla
+    text: Which paper showed that large language models were undertrained, and that model size and training data should grow equally?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Chinchilla", aliases: ["Chinchilla", "Training Compute-Optimal Large Language Models"]}
+    verification: "https://arxiv.org/abs/2203.15556"
+
+  - key: lost-in-the-middle
+    text: Which paper showed that language models use information at the start and end of a long input better than information in the center?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Lost in the Middle", aliases: ["Lost in the Middle"]}
+    verification: "https://arxiv.org/abs/2307.03172"
+
+  - key: hyde
+    text: Which retrieval method asks a language model to write a made-up answer first, and then searches with the embedding of that text?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Hypothetical Document Embeddings", aliases: ["Hypothetical Document Embeddings"]}
+    verification: "https://arxiv.org/abs/2212.10496"
+
+  - key: rrf
+    text: Which method merges several ranked result lists by adding up one divided by a constant plus each item's position?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Reciprocal Rank Fusion", aliases: ["Reciprocal Rank Fusion"]}
+    verification: "https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion"
+
+  - key: hnsw
+    text: Which nearest-neighbor search algorithm uses a stack of graph layers, with few points at the top and all of them at the bottom?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Hierarchical Navigable Small World", aliases: ["Hierarchical Navigable Small World", "Hierarchical Navigable Small Worlds", "HNSW"]}
+    verification: "https://www.elastic.co/search-labs/blog/hnsw-graph"
+
+  - key: tail-at-scale
+    text: Which Google paper explains how rare slow responses hurt large online services and proposes sending duplicate requests?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "The Tail at Scale", aliases: ["The Tail at Scale", "Tail at Scale"]}
+    verification: "https://blog.acolyer.org/2015/01/15/the-tail-at-scale/"
+
+  - key: trusting-trust
+    text: Which lecture showed that a compiler can insert a backdoor that is not visible in any source code?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Reflections on Trusting Trust", aliases: ["Reflections on Trusting Trust", "Trusting Trust"]}
+    verification: "https://research.swtch.com/nih"
+
+  - key: cunninghams-law
+    text: What is the saying that the best way to get the right answer on the internet is to post a wrong one?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Cunningham's Law", aliases: ["Cunningham's Law"]}
+    verification: "https://deviq.com/laws/cunninghams-law"
+
+  - key: jevons-paradox
+    text: What is the effect where using a resource more efficiently leads to more total consumption of it, first noticed with coal?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Jevons paradox", aliases: ["Jevons paradox", "Jevons's paradox", "Jevons effect"]}
+    verification: "https://www.npr.org/sections/planet-money/2025/02/04/g-s1-46018/ai-deepseek-economics-jevons-paradox"
+
+  - key: asciinema
+    text: Which open-source tool records terminal sessions as text instead of video, so viewers can copy commands from them?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "asciinema", aliases: ["asciinema"]}
+    verification: "https://asciinema.org/"
+
+  - key: chaos-monkey
+    text: Which tool from Netflix randomly shuts down production servers to make sure services survive failures?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Chaos Monkey", aliases: ["Chaos Monkey"]}
+    verification: "https://netflix.github.io/chaosmonkey/"
+
+  - key: simpsons-paradox
+    text: What is it called when a trend that appears in every group of data reverses once the groups are combined?
+    intent: discovery
+    scoring_unit: entities
+    gold:
+      - {name: "Simpson's paradox", aliases: ["Simpson's paradox", "Simpson's reversal", "Yule-Simpson effect"]}
+    verification: "https://plato.stanford.edu/entries/paradox-simpson/"
+
+  # ===========================================================================
+  # TECHNICAL (40 of 40)
+  # ===========================================================================
+  - key: pg-idle-transaction
+    text: Which PostgreSQL setting closes a session that has sat idle for too long inside an open transaction?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: idle_in_transaction_session_timeout, aliases: [idle_in_transaction_session_timeout]}
+    verification: "https://www.postgresql.org/docs/current/runtime-config-client.html"
+
+  - key: git-safe-force-push
+    text: Which git push option overwrites a remote branch only if nobody else has pushed to it since you last fetched?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: --force-with-lease, aliases: [--force-with-lease]}
+    verification: "https://git-scm.com/docs/git-push"
+
+  - key: sqlite-lock-wait
+    text: Which SQLite pragma sets how long a connection waits for a locked table before it returns SQLITE_BUSY?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: busy_timeout, aliases: [busy_timeout]}
+    verification: "https://www.sqlite.org/pragma.html#pragma_busy_timeout and https://www.sqlite.org/c3ref/busy_timeout.html"
+
+  - key: nonblocking-connect-errno
+    text: Which error code does connect() return on Linux when a non-blocking TCP socket cannot complete the connection immediately?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: EINPROGRESS, aliases: [EINPROGRESS]}
+    verification: "https://man7.org/linux/man-pages/man2/connect.2.html"
+
+  - key: share-listening-port
+    text: Which Linux socket option lets several sockets listen on the same port so the kernel spreads new connections between them?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: SO_REUSEPORT, aliases: [SO_REUSEPORT]}
+    verification: "https://man7.org/linux/man-pages/man7/socket.7.html"
+
+  - key: asyncio-blocking-thread
+    text: Which asyncio function, added in Python 3.9, runs a blocking function in a separate thread?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: asyncio.to_thread, aliases: [asyncio.to_thread, to_thread]}
+    verification: "https://docs.python.org/3/library/asyncio-task.html"
+
+  - key: k8s-shutdown-wait
+    text: Which field in a Kubernetes Pod spec sets how long the containers get to shut down after SIGTERM before they are killed?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: terminationGracePeriodSeconds, aliases: [terminationGracePeriodSeconds]}
+    verification: "https://kubernetes.io/docs/reference/kubernetes-api/core/pod-v1/"
+
+  - key: nginx-stream-response
+    text: Which nginx directive do you turn off so a proxied response is passed to the client as soon as it is received?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: proxy_buffering, aliases: [proxy_buffering]}
+    verification: "https://nginx.org/en/docs/http/ngx_http_proxy_module.html"
+
+  - key: redis-lfu-expiring
+    text: Which Redis maxmemory policy evicts the least frequently used keys, but only among keys that have an expiration?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: volatile-lfu, aliases: [volatile-lfu]}
+    verification: "https://redis.io/docs/latest/develop/reference/eviction/"
+
+  - key: systemd-own-tmp
+    text: Which systemd service setting gives a service its own /tmp directory that other processes cannot see?
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: PrivateTmp, aliases: [PrivateTmp]}
+    verification: "https://man7.org/linux/man-pages/man5/systemd.exec.5.html"
+
+  - key: pg-skip-locked
+    text: "Which clause makes a PostgreSQL SELECT FOR UPDATE pass over rows that other transactions have already locked?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "SKIP LOCKED", aliases: ["SKIP LOCKED"]}
+    verification: "https://www.postgresql.org/docs/current/sql-select.html"
+
+  - key: pg-slow-query-log
+    text: "Which PostgreSQL setting logs each statement that runs for at least a given amount of time?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "log_min_duration_statement", aliases: ["log_min_duration_statement"]}
+    verification: "https://www.postgresql.org/docs/current/runtime-config-logging.html"
+
+  - key: pg-query-stats
+    text: "Which PostgreSQL module tracks planning and execution statistics for all SQL statements a server runs?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "pg_stat_statements", aliases: ["pg_stat_statements"]}
+    verification: "https://www.postgresql.org/docs/current/pgstatstatements.html"
+
+  - key: git-find-bad-commit
+    text: "Which git command uses binary search to find the commit that introduced a bug?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "git bisect", aliases: ["git bisect"]}
+    verification: "https://git-scm.com/docs/git-bisect"
+
+  - key: git-branch-history
+    text: "Which git command shows the local record of when branch tips and other references were updated?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "git reflog", aliases: ["git reflog", "reflog", "reflogs"]}
+    verification: "https://git-scm.com/docs/git-reflog"
+
+  - key: git-reuse-conflicts
+    text: "Which git command remembers how you resolved a merge conflict and applies the same resolution the next time?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "git rerere", aliases: ["git rerere", "rerere"]}
+    verification: "https://git-scm.com/docs/git-rerere"
+
+  - key: tcp-disable-nagle
+    text: "Which Linux TCP socket option disables the Nagle algorithm, so that even small segments are sent as soon as possible?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "TCP_NODELAY", aliases: ["TCP_NODELAY"]}
+    verification: "https://man7.org/linux/man-pages/man7/tcp.7.html"
+
+  - key: epoll-edge-triggered
+    text: "Which epoll flag requests edge-triggered instead of level-triggered notification for a file descriptor?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "EPOLLET", aliases: ["EPOLLET"]}
+    verification: "https://man7.org/linux/man-pages/man2/epoll_ctl.2.html"
+
+  - key: pipe-closed-errno
+    text: "Which error code does write() set on Linux when the reading end of the pipe or socket is closed?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "EPIPE", aliases: ["EPIPE"]}
+    verification: "https://man7.org/linux/man-pages/man2/write.2.html"
+
+  - key: too-many-open-files-errno
+    text: "Which error code does open() set on Linux when the process has reached its own limit on open file descriptors?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "EMFILE", aliases: ["EMFILE"]}
+    verification: "https://man7.org/linux/man-pages/man2/open.2.html"
+
+  - key: swap-two-paths
+    text: "Which renameat2() flag on Linux swaps two existing paths atomically?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "RENAME_EXCHANGE", aliases: ["RENAME_EXCHANGE"]}
+    verification: "https://man7.org/linux/man-pages/man2/rename.2.html"
+
+  - key: asyncio-group-tasks
+    text: "Which asyncio class, added in Python 3.11, waits for a group of tasks and cancels the others when one of them fails?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "asyncio.TaskGroup", aliases: ["asyncio.TaskGroup", "TaskGroup"]}
+    verification: "https://docs.python.org/3/library/asyncio-task.html"
+
+  - key: python-hash-seed
+    text: "Which environment variable fixes the seed that Python uses to randomize the hashes of strings?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "PYTHONHASHSEED", aliases: ["PYTHONHASHSEED"]}
+    verification: "https://docs.python.org/3/using/cmdline.html"
+
+  - key: k8s-spread-pods
+    text: "Which field in a Kubernetes Pod spec controls how Pods are distributed evenly across zones and nodes?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "topologySpreadConstraints", aliases: ["topologySpreadConstraints", "topology spread constraints"]}
+    verification: "https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/"
+
+  - key: k8s-limit-disruption
+    text: "Which Kubernetes object limits how many Pods of an application are down at the same time during voluntary disruptions?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "PodDisruptionBudget", aliases: ["PodDisruptionBudget", "Pod Disruption Budget", "PodDisruptionBudgets"]}
+    verification: "https://kubernetes.io/docs/concepts/workloads/pods/disruptions/"
+
+  - key: nginx-try-next-server
+    text: "Which nginx directive sets the cases in which a proxied request is passed on to another backend server?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "proxy_next_upstream", aliases: ["proxy_next_upstream"]}
+    verification: "https://nginx.org/en/docs/http/ngx_http_proxy_module.html"
+
+  - key: nginx-body-limit
+    text: "Which nginx directive limits the size of a client request body and causes error 413 when it is exceeded?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "client_max_body_size", aliases: ["client_max_body_size"]}
+    verification: "https://nginx.org/en/docs/http/ngx_http_core_module.html"
+
+  - key: redis-claim-idle
+    text: "Which Redis command, added in version 6.2, scans a consumer group and takes over stream messages that have been pending too long?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "XAUTOCLAIM", aliases: ["XAUTOCLAIM"]}
+    verification: "https://redis.io/docs/latest/commands/xautoclaim/"
+
+  - key: systemd-restart-delay
+    text: "Which systemd service setting sets how long to sleep before a stopped service is started again?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "RestartSec", aliases: ["RestartSec"]}
+    verification: "https://man7.org/linux/man-pages/man5/systemd.service.5.html"
+
+  - key: systemd-block-privileges
+    text: "Which systemd service setting makes sure a service and its children can never gain more rights through execve()?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "NoNewPrivileges", aliases: ["NoNewPrivileges"]}
+    verification: "https://man7.org/linux/man-pages/man5/systemd.exec.5.html"
+
+  - key: curl-retry-refused
+    text: "Which curl option, used together with --retry, also treats ECONNREFUSED as a temporary error?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "--retry-connrefused", aliases: ["--retry-connrefused"]}
+    verification: "https://curl.se/docs/manpage.html"
+
+  - key: http-serve-old-refresh
+    text: "Which Cache-Control directive lets a cache reuse an expired response while it fetches a new one?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "stale-while-revalidate", aliases: ["stale-while-revalidate"]}
+    verification: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control"
+
+  - key: ssh-jump-host
+    text: "Which ssh_config option connects to the target through one or more intermediate hosts, like the -J flag?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "ProxyJump", aliases: ["ProxyJump"]}
+    verification: "https://man7.org/linux/man-pages/man5/ssh_config.5.html and https://man7.org/linux/man-pages/man1/ssh.1.html"
+
+  - key: cuda-choose-gpus
+    text: "Which environment variable controls which GPUs a CUDA application can see?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "CUDA_VISIBLE_DEVICES", aliases: ["CUDA_VISIBLE_DEVICES"]}
+    verification: "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/environment-variables.html"
+
+  - key: pytorch-recompute
+    text: "Which PyTorch module saves memory by recomputing activations in the backward pass instead of storing them?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "torch.utils.checkpoint", aliases: ["torch.utils.checkpoint"]}
+    verification: "https://docs.pytorch.org/docs/2.9/checkpoint.html"
+
+  - key: go-soft-memory-limit
+    text: "Which environment variable sets the soft memory limit of the Go runtime, added in Go 1.19?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "GOMEMLIMIT", aliases: ["GOMEMLIMIT"]}
+    verification: "https://go.dev/doc/gc-guide"
+
+  - key: rust-show-backtrace
+    text: "Which environment variable makes a Rust program show a backtrace when it panics?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "RUST_BACKTRACE", aliases: ["RUST_BACKTRACE"]}
+    verification: "https://doc.rust-lang.org/book/ch09-01-unrecoverable-errors-with-panic.html"
+
+  - key: linux-overcommit
+    text: "Which Linux sysctl sets whether the kernel refuses obvious over-allocation of memory, always allows it or never allows it?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "vm.overcommit_memory", aliases: ["vm.overcommit_memory", "overcommit_memory"]}
+    verification: "https://docs.kernel.org/mm/overcommit-accounting.html"
+
+  - key: linux-oom-adjust
+    text: "Which file under /proc/pid adjusts how likely the kernel is to pick that process when memory runs out?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "oom_score_adj", aliases: ["oom_score_adj"]}
+    verification: "https://man7.org/linux/man-pages/man5/proc_pid_oom_score_adj.5.html"
+
+  - key: promql-percentile
+    text: "Which PromQL function calculates a percentile, such as the 95th, from the buckets of a histogram?"
+    intent: technical
+    scoring_unit: entities
+    gold:
+      - {name: "histogram_quantile", aliases: ["histogram_quantile"]}
+    verification: "https://prometheus.io/docs/prometheus/latest/querying/functions/"
+
+  # ===========================================================================
+  # CONSTRAINTS (40 of 40)
+  # ===========================================================================
+  - key: elixir
+    text: Which programming language runs on the Erlang virtual machine, was created by José Valim and was influenced by Ruby?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Elixir, aliases: [Elixir]}
+    constraints:
+      - {text: runs on the Erlang virtual machine, aliases: [Erlang VM, Erlang virtual machine, BEAM]}
+      - {text: created by José Valim, aliases: [José Valim, Jose Valim, Valim]}
+      - {text: influenced by Ruby, aliases: [Ruby]}
+    verification: "https://serokell.io/blog/introduction-to-elixir"
+
+  - key: venus
+    text: Which planet rotates in the opposite direction to most planets and has a day longer than its year?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Venus, aliases: [Venus]}
+    constraints:
+      - {text: rotates in the opposite direction, aliases: [retrograde, backwards, backward, opposite direction, clockwise]}
+      - {text: has a day longer than its year, aliases: [longer than its year, longer than a year, longer than one year, day is longer, 243 Earth days, 243 days]}
+    verification: "https://science.nasa.gov/venus/venus-facts/"
+
+  - key: lesotho
+    text: Which independent country is completely surrounded by South Africa and lies entirely above 1,000 metres?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Lesotho, aliases: [Lesotho]}
+    constraints:
+      - {text: completely surrounded by South Africa, aliases: [surrounded by South Africa, enclave, enclaved, encircled by South Africa, landlocked within South Africa]}
+      - {text: lies entirely above 1000 metres, aliases: ["1,000 metres", "1,000 meters", "1,000 m", "1000 metres", "1000 meters", "1,400 metres", "1,400 meters", "1,400 m"]}
+    verification: "https://www.worldatlas.com/maps/lesotho"
+
+  - key: pauling
+    text: Which scientist won two unshared Nobel Prizes, one in Chemistry and one for Peace?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Linus Pauling, aliases: [Linus Pauling, Pauling]}
+    constraints:
+      - {text: Nobel Prize in Chemistry, aliases: [Nobel Prize in Chemistry, Chemistry]}
+      - {text: Nobel Peace Prize, aliases: [Peace Prize, Nobel Prize for Peace]}
+      - {text: both unshared, aliases: [unshared, undivided]}
+    verification: "https://www.nobelprize.org/prizes/facts/nobel-prize-facts/"
+
+  - key: bromine
+    text: Which chemical element is a liquid at room temperature but is not a metal?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Bromine, aliases: [Bromine]}
+    constraints:
+      - {text: liquid at room temperature, aliases: [liquid at room temperature, liquid at standard temperature, liquid under standard conditions, liquid at ordinary temperatures]}
+      - {text: not a metal, aliases: [nonmetal, non-metal, nonmetallic, non-metallic, halogen, halogens]}
+    verification: "https://www.chemicool.com/elements/bromine.html"
+
+  - key: platypus
+    text: Which mammal lays eggs and has venomous spurs on the hind legs of the male?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Platypus, aliases: [Platypus, platypuses]}
+    constraints:
+      - {text: lays eggs, aliases: [lays eggs, lay eggs, laying eggs, egg-laying, monotreme, monotremes]}
+      - {text: the male has venomous spurs, aliases: [venomous, venom]}
+    verification: "https://www.bushheritage.org.au/species/platypus"
+
+  - key: pyre
+    text: Which Python type checker was developed at Facebook and is written in OCaml?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Pyre, aliases: [Pyre]}
+    constraints:
+      - {text: developed at Facebook, aliases: [Facebook, Meta]}
+      - {text: written in OCaml, aliases: [OCaml]}
+    verification: "https://pyre-check.org/docs/installation/"
+
+  - key: titan
+    text: Which moon has a thick atmosphere made mostly of nitrogen and has lakes of liquid methane?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Titan, aliases: [Titan]}
+    constraints:
+      - {text: atmosphere mostly of nitrogen, aliases: [nitrogen]}
+      - {text: lakes of liquid methane, aliases: [liquid methane, methane lakes, lakes of methane, methane and ethane, liquid hydrocarbons, hydrocarbon lakes]}
+    verification: "https://science.nasa.gov/saturn/moons/titan/facts/"
+
+  - key: zstandard
+    text: Which compression algorithm was created by Yann Collet at Facebook and can use trained dictionaries for small data?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Zstandard, aliases: [Zstandard, zstd]}
+    constraints:
+      - {text: created by Yann Collet, aliases: [Yann Collet]}
+      - {text: developed at Facebook, aliases: [Facebook, Meta]}
+      - {text: can use trained dictionaries, aliases: [dictionary, dictionaries]}
+    verification: "https://engineering.fb.com/2016/08/31/core-infra/smaller-and-faster-data-compression-with-zstandard/"
+
+  - key: danube
+    text: Which river flows through four national capitals and ends in the Black Sea?
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: Danube, aliases: [Danube]}
+    constraints:
+      - {text: flows through four national capitals, aliases: [four capitals, four national capitals, four capital cities, four European capitals]}
+      - {text: ends in the Black Sea, aliases: [Black Sea]}
+    verification: "https://www.britannica.com/place/Danube-River (names all four as Danube ports; Black Sea mouth)"
+
+  - key: caddy
+    text: "Which web server is written in Go, was started by Matt Holt and uses HTTPS by default?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Caddy", aliases: ["Caddy"]}
+    constraints:
+      - {text: "written in Go", aliases: ["written in Go", "Golang", "Go language", "in Go"]}
+      - {text: "started by Matt Holt", aliases: ["Matt Holt", "Matthew Holt", "mholt"]}
+      - {text: "uses HTTPS by default", aliases: ["automatic HTTPS", "HTTPS by default", "automatic TLS"]}
+    verification: "https://github.com/caddyserver/caddy"
+
+  - key: zig
+    text: "Which programming language was created by Andrew Kelley and has no hidden control flow and no preprocessor?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Zig", aliases: ["Zig", "Ziglang"]}
+    constraints:
+      - {text: "created by Andrew Kelley", aliases: ["Andrew Kelley"]}
+      - {text: "no hidden control flow", aliases: ["hidden control flow"]}
+      - {text: "no preprocessor", aliases: ["preprocessor"]}
+    verification: "https://ziglang.org/"
+
+  - key: duckdb
+    text: "Which analytical SQL database runs inside the host process, has no external dependencies and came out of the CWI research institute in Amsterdam?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "DuckDB", aliases: ["DuckDB"]}
+    constraints:
+      - {text: "runs inside the host process", aliases: ["in-process", "embedded", "in process"]}
+      - {text: "no external dependencies", aliases: ["no external dependencies", "no dependencies", "zero dependencies", "dependency-free"]}
+      - {text: "came out of CWI", aliases: ["CWI", "Centrum Wiskunde & Informatica"]}
+    verification: "https://duckdb.org/why_duckdb and https://duckdb.org/faq"
+
+  - key: clickhouse
+    text: "Which open-source column-oriented database was first developed at Yandex for its web analytics service Metrica?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "ClickHouse", aliases: ["ClickHouse"]}
+    constraints:
+      - {text: "column-oriented", aliases: ["column-oriented", "columnar", "column oriented"]}
+      - {text: "first developed at Yandex", aliases: ["Yandex"]}
+      - {text: "built for Metrica", aliases: ["Metrica"]}
+    verification: "https://clickhouse.com/blog/introducing-click-house-inc and https://clickhouse.com/docs/about-us/history"
+
+  - key: cockroachdb
+    text: "Which distributed SQL database uses Raft, supports the PostgreSQL wire protocol and is written in Go?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "CockroachDB", aliases: ["CockroachDB"]}
+    constraints:
+      - {text: "uses Raft", aliases: ["Raft"]}
+      - {text: "supports the PostgreSQL wire protocol", aliases: ["PostgreSQL wire protocol", "PostgreSQL", "Postgres"]}
+      - {text: "written mostly in Go", aliases: ["written in Go", "Golang", "Go language", "in Go"]}
+    verification: "https://www.cockroachlabs.com/docs/stable/frequently-asked-questions and https://www.cockroachlabs.com/blog/why-go-was-the-right-choice-for-cockroachdb/"
+
+  - key: tidb
+    text: "Which distributed SQL database was created by PingCAP, speaks the MySQL protocol and handles both transactions and analytics?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "TiDB", aliases: ["TiDB"]}
+    constraints:
+      - {text: "created by PingCAP", aliases: ["PingCAP"]}
+      - {text: "speaks the MySQL protocol", aliases: ["MySQL"]}
+      - {text: "handles transactions and analytics", aliases: ["HTAP", "hybrid transactional", "analytical processing"]}
+    verification: "https://docs.pingcap.com/tidb/stable/overview/"
+
+  - key: rocksdb
+    text: "Which embeddable key-value store was developed at Facebook and builds on LevelDB?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "RocksDB", aliases: ["RocksDB"]}
+    constraints:
+      - {text: "embeddable", aliases: ["embeddable", "embedded"]}
+      - {text: "developed at Facebook", aliases: ["Facebook"]}
+      - {text: "builds on LevelDB", aliases: ["LevelDB"]}
+    verification: "https://github.com/facebook/rocksdb"
+
+  - key: etcd
+    text: "Which key-value store is written in Go, uses the Raft consensus algorithm and keeps all Kubernetes cluster data?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "etcd", aliases: ["etcd"]}
+    constraints:
+      - {text: "written in Go", aliases: ["written in Go", "Golang", "Go language", "in Go"]}
+      - {text: "uses Raft", aliases: ["Raft"]}
+      - {text: "keeps Kubernetes cluster data", aliases: ["Kubernetes"]}
+    verification: "https://github.com/etcd-io/etcd and https://kubernetes.io/docs/concepts/architecture/"
+
+  - key: ripgrep
+    text: "Which command-line search tool is written in Rust, was created by Andrew Gallant and skips files listed in .gitignore by default?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "ripgrep", aliases: ["ripgrep"]}
+    constraints:
+      - {text: "written in Rust", aliases: ["Rust"]}
+      - {text: "created by Andrew Gallant", aliases: ["Andrew Gallant", "BurntSushi"]}
+      - {text: "skips .gitignore files", aliases: ["gitignore"]}
+    verification: "https://burntsushi.net/ripgrep/"
+
+  - key: polars
+    text: "Which DataFrame library is written in Rust, uses the Apache Arrow memory format and was started by Ritchie Vink?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Polars", aliases: ["Polars"]}
+    constraints:
+      - {text: "written in Rust", aliases: ["Rust"]}
+      - {text: "uses Apache Arrow", aliases: ["Apache Arrow", "Arrow"]}
+      - {text: "started by Ritchie Vink", aliases: ["Ritchie Vink"]}
+    verification: "https://pola.rs/posts/company-announcement/ and https://docs.pola.rs/user-guide/migration/pandas/"
+
+  - key: numba
+    text: "Which open-source Python JIT compiler uses LLVM to translate NumPy code into fast machine code through a decorator?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Numba", aliases: ["Numba"]}
+    constraints:
+      - {text: "uses LLVM", aliases: ["LLVM"]}
+      - {text: "works on NumPy code", aliases: ["NumPy"]}
+      - {text: "applied with a decorator", aliases: ["decorator", "decorators", "@jit", "@njit"]}
+    verification: "https://numba.pydata.org/"
+
+  - key: vllm
+    text: "Which LLM serving engine was started at UC Berkeley and manages attention memory with PagedAttention?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "vLLM", aliases: ["vLLM"]}
+    constraints:
+      - {text: "started at UC Berkeley", aliases: ["UC Berkeley", "Berkeley"]}
+      - {text: "uses PagedAttention", aliases: ["PagedAttention"]}
+    verification: "https://github.com/vllm-project/vllm"
+
+  - key: llama-cpp
+    text: "Which LLM inference project is written in C and C++, was started by Georgi Gerganov and loads models in the GGUF format?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "llama.cpp", aliases: ["llama.cpp", "llamacpp"]}
+    constraints:
+      - {text: "written in C and C++", aliases: ["C/C++", "C++"]}
+      - {text: "started by Georgi Gerganov", aliases: ["Georgi Gerganov", "Gerganov", "ggerganov"]}
+      - {text: "loads GGUF models", aliases: ["GGUF"]}
+    verification: "https://github.com/ggml-org/llama.cpp and https://simonwillison.net/2023/Mar/11/llama/"
+
+  - key: wireguard
+    text: "Which VPN protocol was created by Jason Donenfeld, uses Curve25519 and sends its packets over UDP?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "WireGuard", aliases: ["WireGuard"]}
+    constraints:
+      - {text: "created by Jason Donenfeld", aliases: ["Jason A. Donenfeld", "Jason Donenfeld", "Donenfeld"]}
+      - {text: "uses Curve25519", aliases: ["Curve25519"]}
+      - {text: "sends packets over UDP", aliases: ["UDP"]}
+    verification: "https://www.ndss-symposium.org/ndss2017/ndss-2017-programme/wireguard-next-generation-kernel-network-tunnel/"
+
+  - key: blake3
+    text: "Which cryptographic hash function is a Merkle tree on the inside, has no variants and is much faster than MD5 and SHA-1?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "BLAKE3", aliases: ["BLAKE3"]}
+    constraints:
+      - {text: "Merkle tree inside", aliases: ["Merkle tree"]}
+      - {text: "no variants", aliases: ["no variants", "one algorithm"]}
+      - {text: "faster than MD5 and SHA-1", aliases: ["faster than MD5", "much faster"]}
+    verification: "https://github.com/BLAKE3-team/BLAKE3"
+
+  - key: argon2
+    text: "Which password hashing function won the Password Hashing Competition and has the variants d, i and id?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Argon2", aliases: ["Argon2", "Argon2id", "Argon2i", "Argon2d"]}
+    constraints:
+      - {text: "won the Password Hashing Competition", aliases: ["Password Hashing Competition", "PHC"]}
+      - {text: "has the variants d, i and id", aliases: ["Argon2id", "Argon2d", "Argon2i"]}
+    verification: "https://www.password-hashing.net/ and https://github.com/P-H-C/phc-winner-argon2"
+
+  - key: paxos
+    text: "Which consensus algorithm did Leslie Lamport describe with a story about a parliament on an ancient Greek island?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Paxos", aliases: ["Paxos"]}
+    constraints:
+      - {text: "described by Leslie Lamport", aliases: ["Lamport"]}
+      - {text: "told as a parliament story", aliases: ["parliament", "Part-Time Parliament"]}
+      - {text: "set on a Greek island", aliases: ["Greek island", "island", "Greek"]}
+    verification: "https://lamport.azurewebsites.net/pubs/pubs.html"
+
+  - key: quic
+    text: "Which transport protocol runs over UDP, encrypts with TLS 1.3 and carries HTTP/3?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "QUIC", aliases: ["QUIC"]}
+    constraints:
+      - {text: "runs over UDP", aliases: ["UDP"]}
+      - {text: "encrypts with TLS 1.3", aliases: ["TLS 1.3", "TLS version 1.3"]}
+      - {text: "carries HTTP/3", aliases: ["HTTP/3"]}
+    verification: "https://www.rfc-editor.org/rfc/rfc9114.html"
+
+  - key: webassembly
+    text: "Which binary instruction format targets a stack-based virtual machine and runs in web browsers as well as outside them?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "WebAssembly", aliases: ["WebAssembly", "Wasm"]}
+    constraints:
+      - {text: "binary instruction format", aliases: ["binary instruction format", "binary format", "bytecode"]}
+      - {text: "stack-based virtual machine", aliases: ["stack-based", "stack machine"]}
+      - {text: "runs in web browsers", aliases: ["browser", "browsers"]}
+    verification: "https://webassembly.org/"
+
+  - key: parquet
+    text: "Which columnar file format was created for the Hadoop ecosystem and stores nested data the way the Dremel paper describes?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Apache Parquet", aliases: ["Parquet", "Apache Parquet"]}
+    constraints:
+      - {text: "columnar", aliases: ["columnar", "column-oriented"]}
+      - {text: "created for the Hadoop ecosystem", aliases: ["Hadoop"]}
+      - {text: "follows the Dremel paper", aliases: ["Dremel"]}
+    verification: "https://parquet.apache.org/docs/overview/motivation/"
+
+  - key: capnproto
+    text: "Which data interchange format was created by Kenton Varda, the author of Protocol Buffers version 2, and has no encoding or decoding step?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Cap'n Proto", aliases: ["Cap'n Proto", "capnproto"]}
+    constraints:
+      - {text: "created by Kenton Varda", aliases: ["Kenton Varda", "kentonv"]}
+      - {text: "author worked on Protocol Buffers", aliases: ["Protocol Buffers", "Protobuf", "Protobufs"]}
+      - {text: "no encoding or decoding step", aliases: ["no encoding", "zero-copy", "encoding/decoding step", "encoding/decoding"]}
+    verification: "https://capnproto.org/"
+
+  - key: lua
+    text: "Which scripting language was created at PUC-Rio in Brazil and is designed to be embedded in other programs?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Lua", aliases: ["Lua"]}
+    constraints:
+      - {text: "created at PUC-Rio", aliases: ["PUC-Rio", "Pontifical Catholic University of Rio de Janeiro", "Brazil"]}
+      - {text: "designed to be embedded", aliases: ["embeddable", "embedded", "embed"]}
+    verification: "https://www.lua.org/about.html"
+
+  - key: kotlin
+    text: "Which programming language was developed by JetBrains, runs on the Java virtual machine and is the one Google puts first for Android?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Kotlin", aliases: ["Kotlin"]}
+    constraints:
+      - {text: "developed by JetBrains", aliases: ["JetBrains"]}
+      - {text: "runs on the JVM", aliases: ["JVM", "Java virtual machine"]}
+      - {text: "supported for Android", aliases: ["Android"]}
+    verification: "https://kotlinlang.org/docs/faq.html and https://developer.android.com/kotlin/first"
+
+  - key: mosh
+    text: "Which remote terminal application survives a change of IP address, predicts your typing locally and replaces interactive SSH sessions?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Mosh", aliases: ["Mosh"]}
+    constraints:
+      - {text: "survives a change of IP address", aliases: ["roaming", "IP address", "change IP", "intermittent connectivity"]}
+      - {text: "predicts typing locally", aliases: ["local echo", "predictive", "predicts"]}
+      - {text: "replaces interactive SSH", aliases: ["SSH"]}
+    verification: "https://mosh.org/"
+
+  - key: firecracker
+    text: "Which virtual machine monitor is written in Rust, was built at Amazon Web Services and uses KVM to run microVMs?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Firecracker", aliases: ["Firecracker"]}
+    constraints:
+      - {text: "written in Rust", aliases: ["Rust"]}
+      - {text: "built at Amazon Web Services", aliases: ["Amazon Web Services", "AWS", "Amazon"]}
+      - {text: "uses KVM", aliases: ["KVM", "Kernel-based Virtual Machine"]}
+    verification: "https://aws.amazon.com/blogs/opensource/firecracker-open-source-secure-fast-microvm-serverless/ and https://github.com/firecracker-microvm/firecracker"
+
+  - key: saturn
+    text: "Which planet has an average density lower than water and a day that lasts only 10.7 hours?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Saturn", aliases: ["Saturn"]}
+    constraints:
+      - {text: "less dense than water", aliases: ["less dense than water", "less than water", "float in water", "less than that of water", "density is less"]}
+      - {text: "a day of 10.7 hours", aliases: ["10.7 hours"]}
+    verification: "https://science.nasa.gov/saturn/facts/"
+
+  - key: gallium
+    text: "Which metal melts when held in the hand and was predicted by Mendeleev before it was discovered in 1875?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Gallium", aliases: ["Gallium"]}
+    constraints:
+      - {text: "melts in the hand", aliases: ["melts in the hand", "melt in your hand", "melts in your hand", "melt in the hand", "29.76", "29.7646"]}
+      - {text: "predicted by Mendeleev", aliases: ["Mendeleev"]}
+      - {text: "discovered in 1875", aliases: ["1875"]}
+    verification: "https://www.chemicool.com/elements/gallium.html"
+
+  - key: pangolin
+    text: "Which mammal is covered in keratin scales, has no teeth and curls into a ball when it is threatened?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Pangolin", aliases: ["Pangolin", "Pangolins"]}
+    constraints:
+      - {text: "covered in keratin scales", aliases: ["scales", "keratin"]}
+      - {text: "has no teeth", aliases: ["no teeth", "toothless", "lack teeth"]}
+      - {text: "curls into a ball", aliases: ["into a ball", "curl up", "curls up", "roll up"]}
+    verification: "https://www.awf.org/wildlife-conservation/pangolin"
+
+  - key: andorra
+    text: "Which small country lies in the Pyrenees between France and Spain and has Catalan as its official language?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Andorra", aliases: ["Andorra"]}
+    constraints:
+      - {text: "lies in the Pyrenees", aliases: ["Pyrenees"]}
+      - {text: "between France and Spain", aliases: ["France and Spain", "Spain and France"]}
+      - {text: "official language is Catalan", aliases: ["Catalan"]}
+    verification: "https://www.bbc.com/news/world-europe-17028050 and https://www.worldatlas.com/articles/what-languages-are-spoken-in-andorra.html"
+
+  - key: hummingbird
+    text: "Which bird can fly backwards, hovers while it drinks nectar and lives only in the Americas?"
+    intent: constraints
+    scoring_unit: entities
+    gold:
+      - {name: "Hummingbird", aliases: ["Hummingbird", "Hummingbirds"]}
+    constraints:
+      - {text: "can fly backwards", aliases: ["backwards", "backward"]}
+      - {text: "hovers", aliases: ["hover", "hovers", "hovering"]}
+      - {text: "lives only in the Americas", aliases: ["Americas", "Western Hemisphere", "New World"]}
+    verification: "https://nationalzoo.si.edu/migratory-birds/hummingbirds"
+
+  # ===========================================================================
+  # REPHRASINGS (60 of 60): every 4th original of each intent, two wordings each
+  #   -kw   a keyword query      -alt  another full question
+  # ===========================================================================
+  - key: lottery-ticket-kw
+    variant_of: lottery-ticket
+    text: "paper small subnetworks inside large neural network train alone same accuracy"
+    verification: "UNVERIFIED - asks the same as lottery-ticket?"
+
+  - key: lottery-ticket-alt
+    variant_of: lottery-ticket
+    text: "A paper found that a big neural network hides much smaller networks that reach the same accuracy when trained by themselves. Which paper is it?"
+    verification: "UNVERIFIED - asks the same as lottery-ticket?"
+
+  - key: litestream-kw
+    variant_of: litestream
+    text: "open source tool continuous SQLite replication to S3 disaster recovery"
+    verification: "UNVERIFIED - asks the same as litestream?"
+
+  - key: litestream-alt
+    variant_of: litestream
+    text: "I want every change to my SQLite database streamed to S3 so I can recover it after a crash. Which open-source tool does that?"
+    verification: "UNVERIFIED - asks the same as litestream?"
+
+  - key: crdt-kw
+    variant_of: crdt
+    text: "data structure concurrent edits multiple replicas automatic merge same state"
+    verification: "UNVERIFIED - asks the same as crdt?"
+
+  - key: crdt-alt
+    variant_of: crdt
+    text: "What do you call data structures whose copies can be changed separately and still always end up identical after an automatic merge?"
+    verification: "UNVERIFIED - asks the same as crdt?"
+
+  - key: hyperloglog-kw
+    variant_of: hyperloglog
+    text: "algorithm estimate distinct count large dataset leading zeros hash harmonic mean"
+    verification: "UNVERIFIED - asks the same as hyperloglog?"
+
+  - key: hyperloglog-alt
+    variant_of: hyperloglog
+    text: "How is the algorithm called that guesses the number of unique items in a huge dataset by looking at leading zeros in hashes and taking a harmonic mean?"
+    verification: "UNVERIFIED - asks the same as hyperloglog?"
+
+  - key: worse-is-better-kw
+    variant_of: worse-is-better
+    text: "essay simple incomplete software Unix C spreads faster than correct Lisp approach"
+    verification: "UNVERIFIED - asks the same as worse-is-better?"
+
+  - key: worse-is-better-alt
+    variant_of: worse-is-better
+    text: "Which essay explains why Unix and C won over the more correct Lisp way of building software, even though they were simpler and less complete?"
+    verification: "UNVERIFIED - asks the same as worse-is-better?"
+
+  - key: bus-factor-kw
+    variant_of: bus-factor
+    text: "metric number of people leaving suddenly before project stalls lost knowledge"
+    verification: "UNVERIFIED - asks the same as bus-factor?"
+
+  - key: bus-factor-alt
+    variant_of: bus-factor
+    text: "If a few key people suddenly left, a project could stall because nobody else knows enough. What is the name of the number that measures this risk?"
+    verification: "UNVERIFIED - asks the same as bus-factor?"
+
+  - key: bufferbloat-kw
+    variant_of: bufferbloat
+    text: "high latency caused by too much queued data in routers network equipment name"
+    verification: "UNVERIFIED - asks the same as bufferbloat?"
+
+  - key: bufferbloat-alt
+    variant_of: bufferbloat
+    text: "My connection gets very slow to respond because the router holds too many packets in its queue. What is this problem called?"
+    verification: "UNVERIFIED - asks the same as bufferbloat?"
+
+  - key: chinchilla-kw
+    variant_of: chinchilla
+    text: "paper large language models undertrained scale model size and training tokens equally"
+    verification: "UNVERIFIED - asks the same as chinchilla?"
+
+  - key: chinchilla-alt
+    variant_of: chinchilla
+    text: "Which paper found that big language models had been trained on too little data, and that data should grow at the same rate as model size?"
+    verification: "UNVERIFIED - asks the same as chinchilla?"
+
+  - key: hnsw-kw
+    variant_of: hnsw
+    text: "approximate nearest neighbor algorithm layered graph few points top layer all points bottom layer"
+    verification: "UNVERIFIED - asks the same as hnsw?"
+
+  - key: hnsw-alt
+    variant_of: hnsw
+    text: "Which algorithm finds nearest neighbors by starting in a sparse top graph layer and moving down to a bottom layer that holds every point?"
+    verification: "UNVERIFIED - asks the same as hnsw?"
+
+  - key: jevons-paradox-kw
+    variant_of: jevons-paradox
+    text: "efficiency improvement increases total resource consumption coal effect name"
+    verification: "UNVERIFIED - asks the same as jevons-paradox?"
+
+  - key: jevons-paradox-alt
+    variant_of: jevons-paradox
+    text: "Better steam engines made England burn more coal, not less. What is the name for this effect of efficiency on total consumption?"
+    verification: "UNVERIFIED - asks the same as jevons-paradox?"
+
+  - key: pg-idle-transaction-kw
+    variant_of: pg-idle-transaction
+    text: "PostgreSQL setting terminate session idle inside open transaction timeout"
+    verification: "UNVERIFIED - asks the same as pg-idle-transaction?"
+
+  - key: pg-idle-transaction-alt
+    variant_of: pg-idle-transaction
+    text: "Some clients open a transaction in PostgreSQL and then do nothing. Which setting disconnects them after a time limit?"
+    verification: "UNVERIFIED - asks the same as pg-idle-transaction?"
+
+  - key: share-listening-port-kw
+    variant_of: share-listening-port
+    text: "Linux socket option multiple sockets bind same port kernel load balancing connections"
+    verification: "UNVERIFIED - asks the same as share-listening-port?"
+
+  - key: share-listening-port-alt
+    variant_of: share-listening-port
+    text: "On Linux, which socket option do I set so that several sockets can listen on one port and the kernel divides incoming connections among them?"
+    verification: "UNVERIFIED - asks the same as share-listening-port?"
+
+  - key: redis-lfu-expiring-kw
+    variant_of: redis-lfu-expiring
+    text: "Redis maxmemory policy evict least frequently used only keys with TTL"
+    verification: "UNVERIFIED - asks the same as redis-lfu-expiring?"
+
+  - key: redis-lfu-expiring-alt
+    variant_of: redis-lfu-expiring
+    text: "Redis is out of memory and I want it to remove the keys used least often, but never a key without an expiration. Which eviction policy do I choose?"
+    verification: "UNVERIFIED - asks the same as redis-lfu-expiring?"
+
+  - key: pg-query-stats-kw
+    variant_of: pg-query-stats
+    text: "PostgreSQL module track planning execution statistics all SQL statements"
+    verification: "UNVERIFIED - asks the same as pg-query-stats?"
+
+  - key: pg-query-stats-alt
+    variant_of: pg-query-stats
+    text: "Which module do I load in PostgreSQL to see how often each SQL statement ran and how long it took to plan and execute?"
+    verification: "UNVERIFIED - asks the same as pg-query-stats?"
+
+  - key: tcp-disable-nagle-kw
+    variant_of: tcp-disable-nagle
+    text: "Linux TCP socket option disable Nagle algorithm send small segments immediately"
+    verification: "UNVERIFIED - asks the same as tcp-disable-nagle?"
+
+  - key: tcp-disable-nagle-alt
+    variant_of: tcp-disable-nagle
+    text: "Small writes on my TCP socket are held back by the Nagle algorithm. Which Linux socket option turns that off?"
+    verification: "UNVERIFIED - asks the same as tcp-disable-nagle?"
+
+  - key: swap-two-paths-kw
+    variant_of: swap-two-paths
+    text: "Linux renameat2 flag atomically swap two files"
+    verification: "UNVERIFIED - asks the same as swap-two-paths?"
+
+  - key: swap-two-paths-alt
+    variant_of: swap-two-paths
+    text: "How do I exchange two existing files in one atomic step on Linux: which flag do I pass to renameat2()?"
+    verification: "UNVERIFIED - asks the same as swap-two-paths?"
+
+  - key: k8s-limit-disruption-kw
+    variant_of: k8s-limit-disruption
+    text: "Kubernetes object limit number of pods down simultaneously voluntary disruptions node drain"
+    verification: "UNVERIFIED - asks the same as k8s-limit-disruption?"
+
+  - key: k8s-limit-disruption-alt
+    variant_of: k8s-limit-disruption
+    text: "Which Kubernetes object do I create so that voluntary disruptions, such as draining a node, never take down too many Pods of my application at once?"
+    verification: "UNVERIFIED - asks the same as k8s-limit-disruption?"
+
+  - key: systemd-restart-delay-kw
+    variant_of: systemd-restart-delay
+    text: "systemd service setting delay before service is started again"
+    verification: "UNVERIFIED - asks the same as systemd-restart-delay?"
+
+  - key: systemd-restart-delay-alt
+    variant_of: systemd-restart-delay
+    text: "My systemd service comes back up immediately after it stops. Which setting makes systemd wait some seconds first?"
+    verification: "UNVERIFIED - asks the same as systemd-restart-delay?"
+
+  - key: ssh-jump-host-kw
+    variant_of: ssh-jump-host
+    text: "ssh_config option connect through intermediate host same as -J"
+    verification: "UNVERIFIED - asks the same as ssh-jump-host?"
+
+  - key: ssh-jump-host-alt
+    variant_of: ssh-jump-host
+    text: "I can only reach a server by going through another host. Which ssh_config option does the same as ssh -J?"
+    verification: "UNVERIFIED - asks the same as ssh-jump-host?"
+
+  - key: rust-show-backtrace-kw
+    variant_of: rust-show-backtrace
+    text: "Rust environment variable show backtrace on panic"
+    verification: "UNVERIFIED - asks the same as rust-show-backtrace?"
+
+  - key: rust-show-backtrace-alt
+    variant_of: rust-show-backtrace
+    text: "My Rust program panics and I want to see the chain of function calls that led there. Which environment variable do I set?"
+    verification: "UNVERIFIED - asks the same as rust-show-backtrace?"
+
+  - key: elixir-kw
+    variant_of: elixir
+    text: "programming language Erlang virtual machine created by José Valim influenced by Ruby"
+    verification: "UNVERIFIED - asks the same as elixir?"
+
+  - key: elixir-alt
+    variant_of: elixir
+    text: "José Valim designed a language with ideas from Ruby that runs on the virtual machine of Erlang. What is it called?"
+    verification: "UNVERIFIED - asks the same as elixir?"
+
+  - key: bromine-kw
+    variant_of: bromine
+    text: "chemical element liquid at room temperature not a metal"
+    verification: "UNVERIFIED - asks the same as bromine?"
+
+  - key: bromine-alt
+    variant_of: bromine
+    text: "Two elements are liquid at room temperature and one of them, mercury, is a metal. Which is the other one?"
+    verification: "UNVERIFIED - asks the same as bromine?"
+
+  - key: zstandard-kw
+    variant_of: zstandard
+    text: "compression algorithm Yann Collet Facebook trained dictionaries small data"
+    verification: "UNVERIFIED - asks the same as zstandard?"
+
+  - key: zstandard-alt
+    variant_of: zstandard
+    text: "Yann Collet developed a compression algorithm at Facebook that can learn a dictionary from samples to shrink small data better. Which one is it?"
+    verification: "UNVERIFIED - asks the same as zstandard?"
+
+  - key: duckdb-kw
+    variant_of: duckdb
+    text: "in-process analytical SQL database no external dependencies CWI Amsterdam"
+    verification: "UNVERIFIED - asks the same as duckdb?"
+
+  - key: duckdb-alt
+    variant_of: duckdb
+    text: "Researchers at CWI in Amsterdam built a SQL database for analytics that needs no external dependencies and runs inside your own program. What is its name?"
+    verification: "UNVERIFIED - asks the same as duckdb?"
+
+  - key: rocksdb-kw
+    variant_of: rocksdb
+    text: "embeddable key-value store Facebook based on LevelDB"
+    verification: "UNVERIFIED - asks the same as rocksdb?"
+
+  - key: rocksdb-alt
+    variant_of: rocksdb
+    text: "Facebook took LevelDB as the starting point for its own key-value store that you embed in an application. What is it called?"
+    verification: "UNVERIFIED - asks the same as rocksdb?"
+
+  - key: numba-kw
+    variant_of: numba
+    text: "open source Python JIT compiler LLVM NumPy decorator machine code"
+    verification: "UNVERIFIED - asks the same as numba?"
+
+  - key: numba-alt
+    variant_of: numba
+    text: "Which open-source compiler turns Python functions with NumPy code into fast machine code at run time through LLVM, just by adding a decorator?"
+    verification: "UNVERIFIED - asks the same as numba?"
+
+  - key: blake3-kw
+    variant_of: blake3
+    text: "cryptographic hash function Merkle tree no variants faster than MD5 SHA-1"
+    verification: "UNVERIFIED - asks the same as blake3?"
+
+  - key: blake3-alt
+    variant_of: blake3
+    text: "I need a cryptographic hash that beats MD5 and SHA-1 by far in speed, comes in a single version and uses a Merkle tree internally. Which one is that?"
+    verification: "UNVERIFIED - asks the same as blake3?"
+
+  - key: webassembly-kw
+    variant_of: webassembly
+    text: "binary instruction format stack-based virtual machine web browsers and outside browser"
+    verification: "UNVERIFIED - asks the same as webassembly?"
+
+  - key: webassembly-alt
+    variant_of: webassembly
+    text: "Code can be compiled to a binary format for a stack-based virtual machine that works in browsers and also outside them. What is this format called?"
+    verification: "UNVERIFIED - asks the same as webassembly?"
+
+  - key: kotlin-kw
+    variant_of: kotlin
+    text: "programming language JetBrains JVM preferred by Google for Android"
+    verification: "UNVERIFIED - asks the same as kotlin?"
+
+  - key: kotlin-alt
+    variant_of: kotlin
+    text: "JetBrains made a language for the Java virtual machine that Google now puts first for Android development. Which language is it?"
+    verification: "UNVERIFIED - asks the same as kotlin?"
+
+  - key: gallium-kw
+    variant_of: gallium
+    text: "metal melts in hand predicted by Mendeleev discovered 1875"
+    verification: "UNVERIFIED - asks the same as gallium?"
+
+  - key: gallium-alt
+    variant_of: gallium
+    text: "Mendeleev predicted this metal before anyone found it in 1875, and it turns liquid from the warmth of your hand. Which metal is it?"
+    verification: "UNVERIFIED - asks the same as gallium?"

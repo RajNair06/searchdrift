@@ -274,6 +274,9 @@ individual gold items for the LLM judge in week 6).
 > 14. **Discovery questions have a definite target:** describe one thing without
 >     naming it. Open-ended ones ("find startups doing X") have no complete gold.
 > 15. **Never find, choose or drop a question using a benchmarked vendor.**
+> 16. **Wikipedia is not a source** (user, 2027-01-01), nor are its copies
+>     (Wikiwand, Kiddle). Use the original paper, official docs or a specialist
+>     page that supports the whole question. v1 is frozen and keeps its sources.
 
 ## 9. State and lifecycle
 

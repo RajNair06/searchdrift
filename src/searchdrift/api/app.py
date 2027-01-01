@@ -165,7 +165,7 @@ async def get_run(run_id: uuid.UUID, db: DB) -> pipeline.RunInfo:
 async def run_report(run_id: uuid.UUID, db: DB, intent: str | None = None) -> ReportOut:
     """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures.
 
-    intent: only that kind of search in `vendors` and `content`; empty = all.
+    intent: only that kind of search in `vendors`, `content` and `phrasing`; empty = all.
     """
     await pipeline.get_run(db, run_id)  # 404 instead of an empty report
     return await report_view(db, run_id, intent)

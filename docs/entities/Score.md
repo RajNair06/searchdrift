@@ -311,6 +311,42 @@ stored, so any recorded run has it without a replay.
 - **40 questions per intent is few:** only differences of roughly 0.25 or more
   will be clear.
 
+### 4.11 Phrasing robustness and constraint coverage (2027-01-01)
+
+Both are read from the recordings and scores, never stored.
+
+**Phrasing robustness** (`report.phrasing_summary`, `phrasing` in the JSON).
+A group = an original question + its rephrasings. Success = hit@5.
+
+| Column | Definition |
+|---|---|
+| original | hit@5 of the original wording |
+| rephrased | hit@5 over the rephrasings |
+| every wording (`worst`) | share of groups where every wording hits |
+| agree | share of groups where all wordings hit or all miss |
+| overlap | share of pages in common with the original wording (Jaccard) |
+
+- **Only complete groups:** a group counts for a vendor only where every
+  wording has a score. A timeout is not a miss.
+- **Wordings are compared within one repeat,** so run-to-run noise between
+  repeats is not mistaken for an effect of the wording.
+- **The bootstrap draws whole groups.** Wordings of one question are not
+  independent, and counting them singly would make the interval too narrow.
+- **`worst` is at or below `original` by construction,** also by pure luck.
+  Compare it between vendors, not with `original`. For "do other words hurt?",
+  read original against rephrased.
+- **Noise limit:** with one repeat, a vendor that returns other pages on every
+  call looks sensitive to wording. Check against the repeat table.
+
+**Constraint coverage** (`scoring.constraint_coverage`, in `content`). The mean
+share of a question's constraints with evidence, over responses to questions
+that have constraints. Evidence = ONE result whose full title + text mentions
+both a gold answer and one of the constraint's aliases.
+
+- In two different results they prove nothing about the answer.
+- It matches words, not meaning: "is not public domain" counts too.
+- Longer text has more chances; read it next to ~tokens.
+
 ## 5. Fields
 
 | Field | Type | Null? | Why it exists | Week |
@@ -385,6 +421,7 @@ None in week 2. Reports come from a script (`scripts/run_report.py`, chunk
 
 ## 10. Change log
 
+- **2027-01-01 — phrasing robustness and constraint coverage (§4.11).**
 - **2027-01-01 — intents and rephrasings in reports (§4.10).**
 - **2027-01-01 — what the responses contain (§4.9):** sites, answer in text,
   $ per answer. Computed from the recordings; no new columns.

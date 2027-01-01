@@ -28,6 +28,7 @@ from searchdrift.report import (
     content_summary,
     failures,
     intent_summary,
+    phrasing_summary,
     ranking_stability,
     repeat_stability,
     report_text,
@@ -879,7 +880,7 @@ async def test_compare_vendors_rejects_unknown_metric(db):
 # ---------------------------------------------------------------------------
 
 
-async def _intent_run(db, version, monkeypatch) -> Run:
+async def _intent_run(db, version, monkeypatch, override=None, repeats=1) -> Run:
     """linux-creator (intent "hard"), its rephrasing, python-creator (intent "easy").
 
     Exa answers all three. Tavily misses linux and its rephrasing.
@@ -902,7 +903,9 @@ async def _intent_run(db, version, monkeypatch) -> Run:
         db,
         gold_set,
         ["tavily", "exa"],
-        override={("linux-creator", "tavily", 1): miss, ("linux-kw", "tavily", 1): miss},
+        repeats=repeats,
+        override=override
+        or {("linux-creator", "tavily", 1): miss, ("linux-kw", "tavily", 1): miss},
     )
     await score_run(db, run.id)
     return run
@@ -958,3 +961,56 @@ async def test_unknown_intent_names_the_real_ones(db, monkeypatch):
     for call in (report_text(db, run.id, "hrad"), compare_vendors(db, run.id, "f1", None, "hrad")):
         with pytest.raises(RunError, match="It has: easy, hard"):
             await call
+
+
+async def test_phrasing_summary(db, monkeypatch):
+    """Tavily finds linux in the original wording only, on another page than the keywords."""
+    other = json.dumps({"results": [{"url": "https://b.example", "title": "B", "content": "x"}]})
+    run = await _intent_run(
+        db, 77745, monkeypatch, override={("linux-kw", "tavily", 1): (200, other)}
+    )
+
+    rows = {r.vendor_id: r for r in await phrasing_summary(db, run.id)}
+
+    def shares(r):
+        return (r.groups, r.original, r.rephrased, r.worst, r.agree, r.url_overlap)
+
+    # python-creator has no rephrasing, so it is no group.
+    assert shares(rows["tavily"]) == (1, 1.0, 0.0, 0.0, 0.0, 0.0)
+    assert shares(rows["exa"]) == (1, 1.0, 1.0, 1.0, 1.0, 1.0)
+    assert await phrasing_summary(db, run.id, "easy") == []
+    assert len(await phrasing_summary(db, run.id, "hard")) == 2
+    assert "The same question in other words" in await report_text(db, run.id)
+
+
+async def test_phrasing_skips_a_group_with_a_failed_wording(db, monkeypatch):
+    """A timeout on one wording is not a miss."""
+    run = await _intent_run(db, 77746, monkeypatch, override={("linux-kw", "tavily", 1): None})
+    assert [r.vendor_id for r in await phrasing_summary(db, run.id)] == ["exa"]
+
+
+async def test_phrasing_compares_wordings_within_one_repeat(db, monkeypatch):
+    """Repeat 1 hits and repeat 2 misses in BOTH wordings: noise, but the wordings agree."""
+    hit = (200, _body("exa", BOTH_NAMES))
+    run = await _intent_run(
+        db, 77747, monkeypatch, repeats=2, override={("python-creator", "exa", 1): hit}
+    )
+    exa = {r.vendor_id: r for r in await phrasing_summary(db, run.id)}["exa"]
+    assert (exa.groups, exa.original, exa.worst, exa.agree) == (1, 0.5, 0.5, 1.0)
+
+
+async def test_constraint_coverage_in_the_report(db, monkeypatch):
+    run = await _intent_run(db, 77748, monkeypatch)
+    evidence = [{"text": "a", "aliases": ["page is about"]}, {"text": "b", "aliases": ["kernel"]}]
+    await db.execute(
+        update(Question)
+        .where(Question.gold_set_id == run.gold_set_id, Question.key == "python-creator")
+        .values(constraints=evidence)
+    )
+
+    rows = {r.vendor_id: r for r in await content_summary(db, run.id)}
+
+    # Only python-creator has constraints: linux-creator is not a 0.
+    assert rows["tavily"].constraint_coverage == 0.5
+    assert rows["tavily"].constraint_ci95 == (0.5, 0.5)
+    assert "Constraint coverage" in await report_text(db, run.id)

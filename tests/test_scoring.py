@@ -10,6 +10,7 @@ from searchdrift.scoring import (
     ScoreResult,
     answer_in_text,
     canonical_url,
+    constraint_coverage,
     entity_text,
     mentions,
     normalize_text,
@@ -399,3 +400,27 @@ class TestAnswerInText:
 
     def test_no_results(self):
         assert not answer_in_text([], self.GOLD)
+
+
+class TestConstraintCoverage:
+    GOLD = [{"aliases": ["SQLite"]}]
+    CONSTRAINTS = [{"aliases": ["public domain"]}, {"aliases": ["single file", "one file"]}]
+
+    def cover(self, *texts):
+        results = [r(i, f"{i}.com", text=text) for i, text in enumerate(texts, start=1)]
+        return constraint_coverage(results, self.GOLD, self.CONSTRAINTS)
+
+    def test_share_of_constraints(self):
+        assert self.cover("SQLite is a database") == 0
+        assert self.cover("SQLite is in the public domain") == 0.5
+        assert self.cover("SQLite: public domain, one file") == 1
+
+    def test_evidence_may_come_from_different_results(self):
+        assert self.cover("SQLite is public domain", "SQLite uses a single file") == 1
+
+    def test_evidence_without_the_answer_proves_nothing(self):
+        assert self.cover("SQLite is a database", "qmail is in the public domain") == 0
+
+    def test_reads_past_the_scoring_cut_and_handles_no_results(self):
+        assert self.cover("word " * 300 + "SQLite, public domain, one file") == 1
+        assert self.cover() == 0

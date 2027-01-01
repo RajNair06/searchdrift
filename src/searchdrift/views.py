@@ -17,12 +17,14 @@ from searchdrift import pipeline
 from searchdrift.report import (
     ContentSummary,
     IntentSummary,
+    PhrasingSummary,
     RankingStability,
     check_intent,
     compare_scores,
     content_summary,
     failures,
     intent_summary,
+    phrasing_summary,
     ranking_stability,
     repeat_stability,
     vendor_summary,
@@ -71,6 +73,7 @@ class ReportOut(BaseModel):
     failures: list[dict]
     intents: list[IntentSummary]  # empty if the gold set has no intents
     content: list[ContentSummary]  # by scoring unit, no total row
+    phrasing: list[PhrasingSummary]  # empty if the gold set has no rephrasings
     repeat_stability: list[RankingStability]  # empty if the run has one repeat
 
 
@@ -79,7 +82,7 @@ async def report_view(
 ) -> ReportOut:
     """Per-vendor metrics (by scoring unit; scoring_unit null = all) and failures.
 
-    intent: `vendors` and `content` cover only that intent; the rest stays whole.
+    intent: `vendors`, `content` and `phrasing` cover only that intent; the rest stays whole.
     """
     await check_intent(db, run_id, intent)
     return ReportOut(
@@ -88,6 +91,7 @@ async def report_view(
         failures=[asdict(f) for f in await failures(db, run_id)],
         intents=await intent_summary(db, run_id),
         content=await content_summary(db, run_id, intent),
+        phrasing=await phrasing_summary(db, run_id, intent),
         repeat_stability=await repeat_stability(db, run_id),
     )
 

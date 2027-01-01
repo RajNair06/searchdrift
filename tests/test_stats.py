@@ -127,3 +127,13 @@ def test_paired_resamples_grow_with_the_number_of_tests():
 
     assert paired_resamples(1 - 0.05 / 10) == PAIRED_RESAMPLES  # published intervals don't move
     assert per_tail(30) == pytest.approx(25, abs=0.1)
+
+
+def test_more_wordings_per_question_do_not_narrow_the_interval():
+    """Three wordings that always agree are one piece of evidence, not three."""
+    grouped = [values * 3 for values in coin(30)]
+    as_if_independent = [v for v in coin(30) for _ in range(3)]
+    low, high = bootstrap_ci(coin(30))
+    assert bootstrap_ci(grouped) == pytest.approx((low, high))
+    wrong_low, wrong_high = bootstrap_ci(as_if_independent)
+    assert wrong_high - wrong_low < high - low

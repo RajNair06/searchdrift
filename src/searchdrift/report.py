@@ -6,9 +6,10 @@ Four questions, answered from the database:
   3. Does the vendor return the same pages?     → ranking_stability(), repeat_stability()
   4. What is in the responses?                  → content_summary()
   5. Which kind of search is a vendor good at?  → intent_summary()
+  6. Does other wording change the result?      → phrasing_summary()
 
 Rephrasings (Question.variant_of) are left out of 1, 4 and 5: a question
-asked in three wordings would count three times. compare_scores() and the
+asked in three wordings would count three times. Only 6 uses them. compare_scores() and the
 stability functions pair single trials, so they keep them.
 
 1 and 2 are SQL over trials + scores. 3 and 4 read the recorded responses, because
@@ -32,7 +33,7 @@ from sqlalchemy.orm import aliased
 from searchdrift.enums import ScoringUnit, TrialStatus
 from searchdrift.models import Cassette, Question, Score, Trial, Vendor
 from searchdrift.runner import RunError
-from searchdrift.scoring import answer_in_text
+from searchdrift.scoring import answer_in_text, constraint_coverage
 from searchdrift.stability import distinct_sites, rbo, url_overlap
 from searchdrift.stats import (
     CONFIDENCE,
@@ -517,6 +518,10 @@ class ContentSummary:
     # List price of all finished calls / responses that contain the answer.
     # Failed calls count as paid, like usd_per_hit.
     usd_per_answer: float | None
+    # Mean share of a question's constraints with evidence, over responses to
+    # questions that have any. None = no such question.
+    constraint_coverage: float | None
+    constraint_ci95: tuple[float, float] | None
 
 
 async def content_summary(
@@ -528,9 +533,15 @@ async def content_summary(
     without a replay.
     """
     questions = {
-        q_id: (key, unit, gold)
-        for q_id, key, unit, gold in await db.execute(
-            select(Question.id, Question.key, Question.scoring_unit, Question.gold)
+        q_id: (key, unit, gold, constraints)
+        for q_id, key, unit, gold, constraints in await db.execute(
+            select(
+                Question.id,
+                Question.key,
+                Question.scoring_unit,
+                Question.gold,
+                Question.constraints,
+            )
             .join(Trial, Trial.question_id == Question.id)
             .where(*_originals(run_id, intent))
         )
@@ -557,15 +568,22 @@ async def content_summary(
     out = []
     for (vendor_id, unit), by_question in sorted(responses.items()):
         lists = [results for repeats in by_question.values() for results in repeats]
-        share = interval = usd_per_answer = None
+        share = interval = usd_per_answer = coverage = coverage_ci = None
         if unit == ScoringUnit.ENTITIES:
             # Key order: the bootstrap draws positions (see _metric_values).
+            ordered = sorted(by_question.items(), key=lambda item: questions[item[0]][0])
             found = [
                 [float(answer_in_text(results, questions[q_id][2])) for results in repeats]
-                for q_id, repeats in sorted(
-                    by_question.items(), key=lambda item: questions[item[0]][0]
-                )
+                for q_id, repeats in ordered
             ]
+            covered = [
+                [constraint_coverage(r, questions[q_id][2], questions[q_id][3]) for r in repeats]
+                for q_id, repeats in ordered
+                if questions[q_id][3]
+            ]
+            if covered:
+                coverage = fmean(v for vs in covered for v in vs)
+                coverage_ci = bootstrap_ci(covered)
             share, interval = fmean(v for vs in found for v in vs), bootstrap_ci(found)
             calls, usd = paid[vendor_id, unit]
             answers = sum(map(sum, found))
@@ -581,6 +599,103 @@ async def content_summary(
                 answer_in_text=share,
                 answer_ci95=interval,
                 usd_per_answer=usd_per_answer,
+                constraint_coverage=coverage,
+                constraint_ci95=coverage_ci,
+            )
+        )
+    return out
+
+
+@dataclass(frozen=True)
+class PhrasingSummary:
+    """One vendor on questions asked in several wordings (Score.md §4.11).
+
+    A group = an original question + its rephrasings. Every number is over the
+    same groups, so the columns can be compared with each other.
+    """
+
+    vendor_id: str
+    groups: int
+    original: float  # hit@5 of the original wording
+    rephrased: float  # hit@5 over all rephrasings
+    # Share of groups where EVERY wording hits. Lower than `original` even by
+    # pure luck (more wordings, more chances to miss): compare vendors on it.
+    worst: float
+    agree: float  # share of groups where all wordings hit or all miss
+    url_overlap: float  # same pages as the original wording returned, 0 to 1
+    ci95: dict[str, tuple[float, float] | None]  # for the four shares
+
+
+async def phrasing_summary(
+    db: AsyncSession, run_id: uuid.UUID, intent: str | None = None
+) -> list[PhrasingSummary]:
+    """Per vendor: does asking the same thing in other words change the result?
+
+    Repeats are kept apart: wordings are compared within one repeat, so the
+    definitions don't change with the number of repeats. A group counts for a
+    vendor only where every wording has a score: a timeout is not a miss.
+    """
+    group_key = func.coalesce(Question.variant_of, Question.key)
+    conditions = [Trial.run_id == run_id]
+    if intent is not None:
+        conditions.append(Question.intent == intent)  # rephrasings have their original's
+    wordings = defaultdict(dict)  # group key -> {question id: is it the original?}
+    for q_id, key, variant_of in await db.execute(
+        select(Question.id, group_key, Question.variant_of)
+        .join(Trial, Trial.question_id == Question.id)
+        .where(*conditions)
+        .distinct()
+    ):
+        wordings[key][q_id] = variant_of is None
+    wordings = {key: ids for key, ids in sorted(wordings.items()) if len(ids) > 1}
+    if not wordings:
+        return []  # don't load every response for nothing
+
+    hits = {
+        (q_id, vendor_id, repeat): CI_METRICS["hit_at_5"](score)
+        for q_id, vendor_id, repeat, score in await db.execute(
+            select(Trial.question_id, Trial.vendor_id, Trial.repeat_index, Score)
+            .join(Score, Score.trial_id == Trial.id)
+            .where(Trial.run_id == run_id)
+        )
+    }
+    urls = await _result_urls(db, run_id)
+    repeats = sorted({repeat for _, _, repeat in hits})
+
+    out = []
+    for vendor_id in sorted({vendor_id for _, vendor_id, _ in hits}):
+        # One list per group: the bootstrap draws whole groups, because the
+        # wordings of one question are not independent questions.
+        values = {name: [] for name in ("original", "rephrased", "worst", "agree")}
+        overlaps = []
+        for ids in wordings.values():
+            group = {name: [] for name in values}
+            for repeat in repeats:
+                scored = {q: hits.get((q, vendor_id, repeat)) for q in ids}
+                if None in scored.values():
+                    continue
+                [original] = [q for q, is_original in ids.items() if is_original]
+                others = [q for q in ids if q != original]
+                group["original"].append(scored[original])
+                group["rephrased"] += [scored[q] for q in others]
+                group["worst"].append(min(scored.values()))
+                group["agree"].append(float(len(set(scored.values())) == 1))
+                overlaps += [
+                    url_overlap(urls[original, vendor_id, repeat], urls[q, vendor_id, repeat])
+                    for q in others
+                ]
+            if group["original"]:
+                for name, found in group.items():
+                    values[name].append(found)
+        if not overlaps:
+            continue  # no group with every wording scored
+        out.append(
+            PhrasingSummary(
+                vendor_id=vendor_id,
+                groups=len(values["original"]),
+                **{name: fmean(v for vs in lists for v in vs) for name, lists in values.items()},
+                url_overlap=fmean(overlaps),
+                ci95=bootstrap_cis(values),
             )
         )
     return out
@@ -671,6 +786,40 @@ def content_text(rows: list[ContentSummary], summary: list[VendorSummary]) -> st
     lines.append(
         "answer in text = every gold name appears: the most an LLM could answer, not what it will."
     )
+    constrained = [r for r in rows if r.constraint_coverage is not None]
+    if constrained:
+        lines += [
+            "",
+            "Constraint coverage (share of each question's conditions with evidence):",
+            f"{'vendor':<10} {'coverage':>8} {'95% CI':>10}",
+        ]
+        lines += [
+            f"{r.vendor_id:<10} {_num(r.constraint_coverage):>8} {_ci(r.constraint_ci95):>10}"
+            for r in constrained
+        ]
+        lines.append("evidence = one result with both the answer and the condition's words.")
+    return "\n".join(lines)
+
+
+def phrasing_text(rows: list[PhrasingSummary]) -> str:
+    """The rephrasing table, or "" if the gold set has no rephrasings."""
+    if not rows:
+        return ""
+    lines = [
+        "The same question in other words (hit@5, 95% intervals in brackets):",
+        f"{'vendor':<10} {'groups':>6} {'original':>17} {'rephrased':>17} "
+        f"{'every wording':>17} {'agree':>17} {'overlap':>8}",
+    ]
+    for r in rows:
+        cells = " ".join(
+            f"{f'{_num(getattr(r, m))} ({_ci(r.ci95[m])})':>17}"
+            for m in ("original", "rephrased", "worst", "agree")
+        )
+        lines.append(f"{r.vendor_id:<10} {r.groups:>6} {cells} {_num(r.url_overlap):>8}")
+    lines.append(
+        "every wording is below original by luck alone: compare it between vendors. "
+        "agree also counts groups where every wording missed."
+    )
     return "\n".join(lines)
 
 
@@ -713,7 +862,10 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID, intent: str | None = 
         title += f", intent {intent} only (repeats and failures: the whole run)"
     lines = [title]
     if rephrasings := await _rephrasings(db, run_id):
-        lines.append(f"{rephrasings} rephrased questions are left out of every average.")
+        lines.append(
+            f"{rephrasings} rephrased questions are left out of every average; "
+            "they have their own table."
+        )
     lines += [
         f"{'vendor':<10} {'unit':<9} {'trials':>6} {'ok':>4} {'fail':>4} {'skip':>4} "
         f"{'P':>6} {'R':>6} {'F1':>6} {'hit@1':>6} {'hit@3':>6} {'hit@5':>6} "
@@ -757,6 +909,9 @@ async def report_text(db: AsyncSession, run_id: uuid.UUID, intent: str | None = 
     content = content_text(await content_summary(db, run_id, intent), summary)
     if content:
         lines += ["", content]
+    phrasing = phrasing_text(await phrasing_summary(db, run_id, intent))
+    if phrasing:
+        lines += ["", phrasing]
     noise = stability_text(
         await repeat_stability(db, run_id), "Same pages between repeats (normal noise):"
     )

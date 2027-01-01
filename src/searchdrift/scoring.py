@@ -191,6 +191,39 @@ def entity_text(result: SearchResult, text_limit: int = TEXT_LIMIT) -> str:
     return f"{normalize_text(result.title)} {text}".strip()
 
 
+def _full_texts(results: list[SearchResult]) -> list[str]:
+    """Each result's whole title + text, normalised.
+
+    One text per result: glued together, the end of one text and the start of
+    the next could form a name that no page contains.
+    """
+    return [f"{normalize_text(r.title)} {normalize_text(r.text)}" for r in results]
+
+
+def constraint_coverage(
+    results: list[SearchResult], gold: list[dict], constraints: list[dict]
+) -> float:
+    """Share of a question's constraints that the results give evidence for.
+
+    Evidence = ONE result that mentions both a gold answer and one of the
+    constraint's aliases. In two different results they prove nothing: "MIT
+    License" on a page about another tool says nothing about our answer.
+
+    Words, not meaning: "is not under the MIT License" counts too. Uncut,
+    like answer_in_text().
+    """
+    about_answer = [
+        text
+        for text in _full_texts(results)
+        if any(mentions(text, alias) for item in gold for alias in item["aliases"])
+    ]
+    met = [
+        any(mentions(text, alias) for text in about_answer for alias in constraint["aliases"])
+        for constraint in constraints
+    ]
+    return sum(met) / len(met)
+
+
 def answer_in_text(results: list[SearchResult], gold: list[dict]) -> bool:
     """Does the response, read in FULL, mention every gold entity?
 
@@ -201,9 +234,7 @@ def answer_in_text(results: list[SearchResult], gold: list[dict]) -> bool:
     It is a ceiling, not answerability: a name that is absent can't be quoted,
     but one that is present may still sit in a sentence about something else.
     """
-    # Result by result: glued together, the end of one text and the start of
-    # the next could form a name that no page contains.
-    texts = [f"{normalize_text(r.title)} {normalize_text(r.text)}" for r in results]
+    texts = _full_texts(results)
     return all(
         any(mentions(text, alias) for text in texts for alias in item["aliases"]) for item in gold
     )

@@ -44,6 +44,12 @@ def test_v1_file_loads():
     assert units.count("entities") == 50 and units.count("urls") == 50
 
 
+@pytest.mark.parametrize("path", sorted(V1.parent.glob("*.yaml")), ids=lambda p: p.stem)
+def test_every_gold_set_in_the_repo_is_valid(path):
+    """A broken edit fails here, not when someone loads the file."""
+    assert load_gold_file(path).questions
+
+
 def test_v1_gold_is_matchable():
     """Every gold item must match itself, or that item could never be found."""
     for q in load_gold_file(V1).questions:

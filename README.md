@@ -254,6 +254,11 @@ exa        entities   …
   separately and left out of the averages. A failed trial has no score; it
   doesn't count as 0.
 
+- **Rephrased questions** (`variant_of`) get their own table: does the vendor
+  still find the answer when the same thing is asked in other words?
+- **Constraint coverage** is the share of a question's `constraints` that the
+  results give evidence for, next to the answer.
+
 - **Confidence intervals** show how much a score depends on which questions
   happened to be in your gold set. With 100 questions, Tavily's F1 of 0.60 came
   out as 0.52-0.69: on another 100 questions of the same kind it could be

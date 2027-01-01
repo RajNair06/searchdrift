@@ -65,8 +65,8 @@ facts are saturated (every vendor finds all 50). This comes before drift.*
 Part A, no LLM:
 1. ✅ Source diversity, answer in text and $ per answer, from recorded runs.
 2. ✅ 2a: gold-set fields `intent`, `variant_of`, `constraints`. ✅ 2b: reports per
-   intent. 2c: phrasing robustness and constraint coverage.
-3. Gold set v2: 120 questions (40 each: semantic discovery with a definite
+   intent. ✅ 2c: phrasing robustness and constraint coverage.
+3. (in `goldsets/v2.yaml`: pilot of 30 verified by the user 2027-01-01; 3b, 30 more discovery questions, drafted) Gold set v2: 120 questions (40 each: semantic discovery with a definite
    target, long-tail technical, multiple constraints) + 60 rephrasings.
    Pilot of 10 per intent first.
 4. One live run on v2. Main metric, chosen now: hit@5.
